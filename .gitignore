@@ -83,3 +83,5 @@ PUBLISH-TO-GITHUB-RU.md
 
 # Electron-Forge
 out/
+
+src/renderer/views/purchaseTracker/
