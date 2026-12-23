@@ -14,7 +14,9 @@ Furthermore, the libraries [Steam-user](https://github.com/DoctorMcKay/node-stea
 
 #### Does Casemove store any of my information?
 
-No, Casemove doesn’t store any information on your computer, except for when you ask it to remember your refresh token. As of Casemove 2.3.3, Casemove no longer stores your password when you login. The refresh token is stored safely using [safeStore](https://www.electronjs.org/docs/latest/api/safe-storage). Casemove doesn’t send any information to anyone outside of Steam.
+Only on your own computer. Casemove has no server of its own. Your Steam password is not saved. If you ask the app to remember you, the sign-in token is encrypted with [safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage). Account names, SteamIDs, trade links and settings are kept in the same local folder without strong encryption.
+
+The app connects to Steam, to GitHub and image servers for item names and pictures, and to PriceEmpire only if you add your own API key. More in the [user guide](README-EN.md#where-is-my-data-stored).
 
 #### Why can't I just log in using the Steam Web authentication?
 

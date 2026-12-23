@@ -1,16 +1,13 @@
 import { PencilIcon, TagIcon } from "@heroicons/react/solid";
-import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
 import { setRenameModal } from "../../../../../renderer/store/actions/modalMove actions";
-import { createCSGOImage } from "../../../../functionsClasses/createCSGOImage";
 import { classNames } from "../../shared/filters/inventoryFunctions";
+import { ItemRarityImage } from "../../shared/itemRarity";
 
 
 export function RowProduct({ itemRow }) {
   const dispatch = useDispatch();
-  const [itemHover, setItemHover] = useState(false);
-  
   const hasName = itemRow.item_name?.trim();
 
   const displayName = itemRow.item_customname || itemRow.item_name;
@@ -23,7 +20,7 @@ export function RowProduct({ itemRow }) {
 
   return (
     <>
-      <td className="table-cell px-6 py-3 max-w-0 w-full whitespace-nowrap overflow-hidden text-sm font-normal text-gray-900 dark:text-dark-white">
+      <td className="table-cell px-6 py-3 max-w-0 w-full overflow-hidden text-sm font-normal text-gray-900 dark:text-dark-white">
         <div className="flex items-center space-x-3 lg:pl-2">
           <div
             className={classNames(
@@ -36,21 +33,10 @@ export function RowProduct({ itemRow }) {
             href={`https://steamcommunity.com/market/listings/730/${marketHashName.replaceAll('Holo/Foil', 'Holo-Foil')}`}
             target="_blank"
             rel="noopener noreferrer"
+            className="shrink-0"
             style={{ textDecoration: 'none' }}
           >
-            <div className="flex shrink-0 -space-x-1">
-              <img
-                onMouseEnter={() => setItemHover(true)}
-                onMouseLeave={() => setItemHover(false)}
-                className={classNames(
-                  itemHover
-                    ? 'transform-gpu hover:-translate-y-1 hover:scale-110'
-                    : '',
-                  'max-w-none h-11 w-11 transition duration-500 ease-in-out  dark:from-gray-300 dark:to-gray-400 rounded-full ring-2 ring-transparent object-cover bg-linear-to-t from-gray-100 to-gray-300'
-                )}
-                src={createCSGOImage(itemRow.item_image_url || itemRow.item_url)}
-              />
-            </div>
+            <ItemRarityImage itemRow={itemRow} />
           </a>
 
           <span>

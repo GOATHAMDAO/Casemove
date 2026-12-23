@@ -1,5 +1,5 @@
 /* This example requires Tailwind CSS v2.0+ */
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Dialog, Transition } from '@headlessui/react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -19,10 +19,13 @@ import {
 export default function MoveModal() {
   const waitTime = 100;
   const processedMove = useRef('');
+  const batch = useRef({ key: '', fastMoves: [] as any[], failed: 0, cancelled: false });
+  const [unconfirmedItems, setUnconfirmedItems] = useState(0);
   const dispatch = useDispatch();
   const modalData = useSelector((state: any) => state.modalMoveReducer);
   const settingsData = useSelector((state: any) => state.settingsReducer);
   async function cancelMe() {
+    batch.current.cancelled = true;
     window.electron.ipcRenderer.refreshInventory();
     dispatch(closeMoveModal());
     dispatch(cancelModal(modalData.modalPayload['key']));
@@ -41,78 +44,62 @@ export default function MoveModal() {
   const fastMode = settingsData.fastMove;
 
   async function runModal() {
-    if (modalData.moveOpen) {
-      if (modalData.doCancel.includes(modalData.modalPayload['key']) == false) {
-        if (modalData.modalPayload['type'] == 'to') {
+    const payload = modalData.modalPayload;
+    if (!modalData.moveOpen || modalData.doCancel.includes(payload['key'])) return;
 
-          if (fastMode  && modalData.query.length > 1) {
-            window.electron.ipcRenderer.moveToStorageUnit(
-              modalData.modalPayload['storageID'],
-              modalData.modalPayload['itemID'],
-              true
-            );
-            dispatch(removeInventoryItems([modalData.modalPayload['itemID']]));
-            await new Promise(r => setTimeout(r, waitTime));
-          } else {
-            try {
-              const result = await window.electron.ipcRenderer.moveToStorageUnit(
-                modalData.modalPayload['storageID'],
-                modalData.modalPayload['itemID'],
-                false
-              );
-              if (!Array.isArray(result) || result[0] !== 1) {
-                throw new Error('Steam did not confirm the Storage Unit transfer.');
-              }
-              dispatch(removeInventoryItems([modalData.modalPayload['itemID']]));
-            } catch {
-              dispatch(moveModalAddToFail());
-            }
-          }
+    if (batch.current.key !== payload['key']) {
+      batch.current = { key: payload['key'], fastMoves: [], failed: 0, cancelled: false };
+      setUnconfirmedItems(0);
+    }
+    const currentBatch = batch.current;
+    const direction = payload['type'];
+    const moveItem = direction == 'to'
+      ? window.electron.ipcRenderer.moveToStorageUnit
+      : window.electron.ipcRenderer.moveFromStorageUnit;
+    const addFailed = () => {
+      currentBatch.failed += 1;
+      dispatch(moveModalAddToFail());
+    };
 
-          dispatch(moveModalUpdate());
-          if (modalData.modalPayload['isLast']) {
-            dispatch(moveToClearAll());
-          }
-        }
-        if (modalData.modalPayload['type'] == 'from') {
-          if (fastMode) {
-
-            window.electron.ipcRenderer.moveFromStorageUnit(
-              modalData.modalPayload['storageID'],
-              modalData.modalPayload['itemID'],
-              true
-            );
-            await new Promise(r => setTimeout(r, waitTime));
-
-          } else {
-            try {
-              const result = await window.electron.ipcRenderer.moveFromStorageUnit(
-               modalData.modalPayload['storageID'],
-               modalData.modalPayload['itemID'],
-               false
-             );
-              if (!Array.isArray(result) || result[0] !== 1) {
-                throw new Error('Steam did not confirm the item removal.');
-              }
-           } catch {
-             dispatch(moveModalAddToFail());
-           }
-
-          }
-
-          dispatch(moveModalUpdate());
-          if (modalData.modalPayload['isLast']) {
-            dispatch(moveFromClearAll());
-          }
-        }
-        if (modalData.modalPayload['isLast']) {
-          // The game coordinator often publishes its changed inventory a
-          // moment after CasketAdded/CasketRemoved. Refreshing immediately
-          // could reinsert the old row into the UI.
-          setTimeout(() => window.electron.ipcRenderer.refreshInventory(), 1500);
-        }
-
+    try {
+      const result = await moveItem(payload['storageID'], payload['itemID'], Boolean(fastMode));
+      if (!Array.isArray(result) || result[0] !== 1) {
+        throw new Error(result?.[1] || 'Steam did not confirm the move.');
       }
+      if (fastMode) {
+        currentBatch.fastMoves.push({
+          direction,
+          casketID: payload['storageID'],
+          itemID: payload['itemID'],
+        });
+        await new Promise((r) => setTimeout(r, waitTime));
+      }
+      if (direction == 'to') dispatch(removeInventoryItems([payload['itemID']]));
+    } catch (error) {
+      console.error('Storage Unit move failed:', error);
+      addFailed();
+    }
+
+    // Fast mode does not wait for each item, so check all of them at the end.
+    if (payload['isLast'] && currentBatch.fastMoves.length > 0 && !currentBatch.cancelled) {
+      try {
+        const failedIDs = await window.electron.ipcRenderer.verifyStorageMoves(currentBatch.fastMoves);
+        failedIDs.forEach(addFailed);
+      } catch (error) {
+        console.error('Storage Unit check failed:', error);
+        currentBatch.fastMoves.forEach(addFailed);
+      }
+    }
+    if (currentBatch.cancelled) return;
+
+    dispatch(moveModalUpdate());
+    if (payload['isLast']) {
+      dispatch(direction == 'to' ? moveToClearAll() : moveFromClearAll());
+      setUnconfirmedItems(currentBatch.failed);
+      // The game coordinator often publishes its changed inventory a
+      // moment after the move. Refreshing immediately could reinsert the
+      // old row into the UI.
+      setTimeout(() => window.electron.ipcRenderer.refreshInventory(), 1500);
     }
   }
   // Do not start Steam commands during render. React can render a component
@@ -140,6 +127,24 @@ export default function MoveModal() {
   const devMode = false;
 
   return (
+    <>
+    {unconfirmedItems > 0 && (
+      <div
+        role="alert"
+        className="fixed bottom-4 right-4 z-20 max-w-sm rounded-lg border border-red-500 bg-white p-4 text-sm text-gray-900 shadow-xl dark:bg-dark-level-three dark:text-dark-white"
+      >
+        <p>
+          Steam did not confirm {unconfirmedItems} item(s). Check the lists below before moving them again.
+        </p>
+        <button
+          type="button"
+          onClick={() => setUnconfirmedItems(0)}
+          className="mt-3 rounded bg-green-600 px-3 py-1.5 font-medium text-white hover:bg-green-700"
+        >
+          OK
+        </button>
+      </div>
+    )}
     <Transition.Root
       show={
         modalData.doCancel.includes(modalData.modalPayload['key'])
@@ -244,5 +249,6 @@ export default function MoveModal() {
         </div>
       </Dialog>
     </Transition.Root>
+    </>
   );
 }

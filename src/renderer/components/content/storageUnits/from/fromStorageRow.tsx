@@ -1,7 +1,6 @@
 import { LightningBoltIcon, XIcon } from '@heroicons/react/solid';
 import { useDispatch, useSelector } from 'react-redux';
 import { moveFromAddRemove } from '../../../../../renderer/store/actions/moveFromActions';
-import { RowPrice } from '../../Inventory/inventoryRows/priceRow';
 import { RowStickersPatches } from '../../Inventory/inventoryRows/stickerPatchesRow';
 import { RowStorage } from '../../Inventory/inventoryRows/storageRow';
 import { RowRarity } from '../../Inventory/inventoryRows/rarityRow';
@@ -20,7 +19,6 @@ function content({ projectRow, index }) {
   const fromReducer = ReducerClass.getStorage('moveFromReducer');
   const inventory = ReducerClass.getStorage('inventoryReducer');
   const settingsReducer = ReducerClass.getStorage('settingsReducer');
-  const pricingReducer = ReducerClass.getStorage('pricingReducer');
   const storageSources = projectRow.storage_sources || [{
     storage_id: projectRow.storage_id,
     item_id: projectRow.item_id,
@@ -92,7 +90,6 @@ function content({ projectRow, index }) {
 
       <RowProduct itemRow={projectRow} />
       <RowCollections itemRow={projectRow} settingsData={settingsReducer} />
-      <RowPrice itemRow={projectRow} settingsData={settingsReducer} pricesReducer={pricingReducer} />
       <RowStickersPatches itemRow={projectRow} settingsData={settingsReducer} />
       <RowFloat itemRow={projectRow} settingsData={settingsReducer} />
       <RowRarity itemRow={projectRow} settingsData={settingsReducer} />

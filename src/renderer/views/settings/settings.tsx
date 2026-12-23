@@ -1,183 +1,14 @@
-import { Fragment, useEffect, useState } from 'react';
-import { Listbox, Switch, Transition } from '@headlessui/react';
+import { useEffect, useState } from 'react';
+import { Switch } from '@headlessui/react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
-  setCurrencyValue,
   setDevmode,
-  setSourceValue,
   setSteamLoginShow,
   setFastMove,
 } from '../../../renderer/store/actions/settings';
-import { CheckIcon, SelectorIcon } from '@heroicons/react/solid';
 import { classNames } from '../../../renderer/components/content/shared/filters/inventoryFunctions';
 import ColumnsDropDown from '../../../renderer/components/content/shared/dropdownRows';
-import { DispatchIPC } from '../../../renderer/functionsClasses/rendererCommands/admin';
 
-const sources = [
-  {
-    id: 1,
-    name: 'Steam Community Market',
-    title: 'steam_listing',
-    avatar: 'https://steamcommunity.com/favicon.ico',
-  },
-  {
-    id: 2,
-    name: 'Buff 163',
-    title: 'buff163',
-    avatar:
-      'https://g.fp.ps.netease.com/market/file/59b156975e6027bce06e8f6ceTyFGdsj',
-  },
-  {
-    id: 3,
-    name: 'Skinport',
-    title: 'skinport',
-    avatar: 'https://skinport.com/static/favicon.ico',
-  },
-];
-const currencyCode = [
-  'AFN',
-  'ALL',
-  'DZD',
-  'AOA',
-  'ARS',
-  'AMD',
-  'AWG',
-  'AUD',
-  'AZN',
-  'BSD',
-  'BHD',
-  'BBD',
-  'BDT',
-  'BZD',
-  'BMD',
-  'BTN',
-  'BOB',
-  'BAM',
-  'BWP',
-  'BRL',
-  'BND',
-  'BGN',
-  'BIF',
-  'XPF',
-  'KHR ',
-  'CAD',
-  'CVE',
-  'KYD',
-  'CLP',
-  'CLF',
-  'CNY',
-  'COP',
-  'CDF',
-  'CRC',
-  'HRK',
-  'CZK',
-  'DKK',
-  'DJF',
-  'DOP',
-  'XCD',
-  'EGP',
-  'ETB',
-  'FJD',
-  'GMD',
-  'GBP',
-  'GEL',
-  'GHS',
-  'GTQ',
-  'GNF',
-  'GYD',
-  'HTG',
-  'HNL',
-  'HKD',
-  'HUF',
-  'ISK',
-  'INR',
-  'IDR',
-  'IRR',
-  'IQD',
-  'ILS',
-  'JMD',
-  'JPY',
-  'JOD',
-  'KZT',
-  'KES',
-  'KWD',
-  'KGS',
-  'LAK',
-  'LBP',
-  'LSL',
-  'LRD',
-  'LYD',
-  'MOP',
-  'MKD',
-  'MGA',
-  'MWK',
-  'MYR',
-  'MVR',
-  'MUR',
-  'MXN',
-  'MDL',
-  'MAD',
-  'MZN',
-  'MMK',
-  'NAD',
-  'NPR',
-  'ANG',
-  'NZD',
-  'NIO',
-  'NGN',
-  'NOK',
-  'OMR',
-  'PKR',
-  'PAB',
-  'PGK',
-  'PYG ',
-  'PHP',
-  'PLN',
-  'QAR',
-  'RON',
-  'RUB',
-  'RWF',
-  'SVC',
-  'SAR',
-  'RSD',
-  'SCR',
-  'SLL',
-  'SGD',
-  'SBD',
-  'SOS',
-  'ZAR',
-  'KRW',
-  'VES',
-  'LKR',
-  'SDG',
-  'SRD',
-  'SZL',
-  'SEK',
-  'CHF',
-  'TJS',
-  'TZS',
-  'THB',
-  'TOP',
-  'TTD',
-  'TND',
-  'TRY',
-  'TMT',
-  'UGX',
-  'UAH',
-  'AED',
-  'USD',
-  'UYU',
-  'UZS',
-  'VND',
-  'XOF',
-  'YER',
-  'ZMW',
-  'ETH',
-  'EUR',
-  'LTC',
-  'TWD',
-  'PEN',
-];
 export default function settingsPage() {
   const dispatch = useDispatch();
   const settingsData = useSelector((state: any) => state.settingsReducer);
@@ -230,39 +61,11 @@ export default function settingsPage() {
   }
 
 
-  // Pricing - currency
-  async function updateCurrency(valueToSet) {
-    setCurrency(valueToSet);
-    dispatch(setCurrencyValue(valueToSet));
-    window.electron.store.set('pricing.currency', valueToSet);
-    const IPCClass = new DispatchIPC(dispatch)
-    IPCClass.run(IPCClass.buildingObject.currency)
-  }
-  const [currency, setCurrency] = useState(settingsData.currency);
-
-  // Pricing - source
-  async function updateSource(valueToSet) {
-
-    setSource(valueToSet);
-    dispatch(setSourceValue(valueToSet));
-    window.electron.store.set('pricing.source', valueToSet);
-    window.electron.ipcRenderer.refreshInventory();
-  }
-  const [source, setSource] = useState(settingsData.source);
-  const [csfloatApiKey, setCsfloatApiKey] = useState('');
-  const [csfloatConfigured, setCsfloatConfigured] = useState(false);
-  const [csfloatSaving, setCsfloatSaving] = useState(false);
   const [priceEmpireApiKey, setPriceEmpireApiKey] = useState('');
   const [priceEmpireConfigured, setPriceEmpireConfigured] = useState(false);
   const [priceEmpireSaving, setPriceEmpireSaving] = useState(false);
   const [priceEmpireExcludedPortfolios, setPriceEmpireExcludedPortfolios] = useState('');
   const [priceEmpireExclusionsSaving, setPriceEmpireExclusionsSaving] = useState(false);
-
-  useEffect(() => {
-    window.electron.ipcRenderer.csFloatApiKeyConfigured()
-      .then((configured: boolean) => setCsfloatConfigured(Boolean(configured)))
-      .catch(() => setCsfloatConfigured(false));
-  }, []);
 
   useEffect(() => {
     window.electron.ipcRenderer.priceEmpireApiKeyConfigured()
@@ -272,18 +75,6 @@ export default function settingsPage() {
       .then((names: string[]) => setPriceEmpireExcludedPortfolios((names || []).join('\n')))
       .catch(() => setPriceEmpireExcludedPortfolios(''));
   }, []);
-
-  async function saveCsfloatApiKey() {
-    if (!csfloatApiKey.trim()) return;
-    setCsfloatSaving(true);
-    try {
-      const configured = await window.electron.ipcRenderer.setCsFloatApiKey(csfloatApiKey);
-      setCsfloatConfigured(Boolean(configured));
-      setCsfloatApiKey('');
-    } finally {
-      setCsfloatSaving(false);
-    }
-  }
 
   async function savePriceEmpireApiKey() {
     if (!priceEmpireApiKey.trim()) return;
@@ -627,39 +418,12 @@ export default function settingsPage() {
                       <div className="mt-10 divide-y divide-gray-200 dark:divide-opacity-50">
                         <div className="space-y-1">
                           <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-dark-white">
-                            Market API keys
+                            PriceEmpire report comparison
                           </h3>
                           <p className="max-w-2xl text-sm text-gray-500">
-                            API keys are stored locally and are never displayed after saving.
+                            The API key is stored locally and is never displayed after saving.
                           </p>
                           <dl className="divide-y divide-gray-200 dark:divide-opacity-50">
-                            <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4">
-                              <dt className="text-sm font-medium text-gray-900 dark:text-dark-white">
-                                CSFloat API key<br />
-                                <span className="text-gray-400">
-                                  {csfloatConfigured ? 'A key is saved on this computer.' : 'Required to load CSFloat marketplace prices.'}
-                                </span>
-                              </dt>
-                              <dd className="mt-1 flex text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                                <div className="flex w-full max-w-md gap-2">
-                                  <input
-                                    type="password"
-                                    value={csfloatApiKey}
-                                    onChange={(event) => setCsfloatApiKey(event.target.value)}
-                                    placeholder={csfloatConfigured ? 'Enter a new key to replace it' : 'Paste API key'}
-                                    className="min-w-0 flex-1 rounded border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-dark-level-one dark:text-dark-white"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={saveCsfloatApiKey}
-                                    disabled={csfloatSaving || !csfloatApiKey.trim()}
-                                    className="rounded bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                  >
-                                    {csfloatSaving ? 'Saving…' : 'Save'}
-                                  </button>
-                                </div>
-                              </dd>
-                            </div>
                             <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4">
                               <dt className="text-sm font-medium text-gray-900 dark:text-dark-white">
                                 PriceEmpire API key<br />
@@ -716,155 +480,6 @@ export default function settingsPage() {
                             </div>
                           </dl>
                         </div>
-                      </div>
-
-                      <div className="hidden mt-10 divide-y divide-gray-200">
-                        <div className="space-y-1">
-                          <h3 className="text-lg leading-6 font-medium text-gray-900 dark:text-dark-white">
-                            Pricing
-                          </h3>
-                          <p className="max-w-2xl text-sm text-gray-500">
-                            Set the pricing variables
-                          </p>
-                          <dl className="divide-y divide-gray-200 dark:divide-opacity-50">
-                            <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4">
-                              <dt className="text-sm font-medium text-gray-900 dark:text-dark-white">
-                                Source <br />
-                                <span className="text-gray-400">
-                                  {' '}
-                                  Select your pricing source
-                                </span>
-                              </dt>
-                              <dd className="mt-1 flex text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                                <span className="grow"></span>
-                                <span className="flex items-center ml-4 shrink-0">
-                                  <Listbox
-                                    value={source}
-                                    onChange={(e) => updateSource(e)}
-                                  >
-                                    {({ open }) => (
-                                      <>
-                                        <div className="mt-1 relative">
-                                          <Listbox.Button className="relative w-full bg-white border border-gray-300 rounded-md shadow-sm pl-3 pr-10 py-2 text-left cursor-default focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:bg-dark-level-one dark:text-dark-white focus:border-indigo-500 sm:text-sm">
-                                            <span className="flex items-center">
-                                              <img
-                                                src={source?.avatar}
-                                                alt=""
-                                                className="shrink-0 h-6 w-6 rounded-full"
-                                              />
-                                              <span className="ml-3 block truncate">
-                                                {source?.name}
-                                              </span>
-                                            </span>
-                                            <span className="ml-3 absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
-                                              <SelectorIcon
-                                                className="h-5 w-5 text-gray-400"
-                                                aria-hidden="true"
-                                              />
-                                            </span>
-                                          </Listbox.Button>
-
-                                          <Transition
-                                            show={open}
-                                            as={Fragment}
-                                            leave="transition ease-in duration-100"
-                                            leaveFrom="opacity-100"
-                                            leaveTo="opacity-0"
-                                          >
-                                            <Listbox.Options className="absolute z-10 mt-1 w-full bg-white dark:bg-dark-level-three shadow-lg max-h-56 rounded-md py-1 text-base ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none sm:text-sm">
-                                              {sources.map((person) => (
-                                                <Listbox.Option
-                                                  key={person.id}
-                                                  className={({ active }) =>
-                                                    classNames(
-                                                      active
-                                                        ? 'text-white bg-indigo-600 dark:bg-indigo-700'
-                                                        : 'text-gray-900 dark:text-dark-white',
-                                                      'cursor-default select-none relative py-2 pl-3 pr-9'
-                                                    )
-                                                  }
-                                                  value={person}
-                                                >
-                                                  {({ selected, active }) => (
-                                                    <>
-                                                      <div className="flex items-center">
-                                                        <img
-                                                          src={person.avatar}
-                                                          alt=""
-                                                          className="shrink-0 h-6 w-6 rounded-full"
-                                                        />
-                                                        <span
-                                                          className={classNames(
-                                                            selected
-                                                              ? 'font-semibold'
-                                                              : 'font-normal',
-                                                            'ml-3 block truncate'
-                                                          )}
-                                                        >
-                                                          {person.name}
-                                                        </span>
-                                                      </div>
-
-                                                      {selected ? (
-                                                        <span
-                                                          className={classNames(
-                                                            active
-                                                              ? 'text-white'
-                                                              : 'text-indigo-600',
-                                                            'absolute inset-y-0 right-0 flex items-center pr-4'
-                                                          )}
-                                                        >
-                                                          <CheckIcon
-                                                            className="h-5 w-5"
-                                                            aria-hidden="true"
-                                                          />
-                                                        </span>
-                                                      ) : null}
-                                                    </>
-                                                  )}
-                                                </Listbox.Option>
-                                              ))}
-                                            </Listbox.Options>
-                                          </Transition>
-                                        </div>
-                                      </>
-                                    )}
-                                  </Listbox>
-                                </span>
-                              </dd>
-                            </div>
-                            <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4">
-                              <dt className="text-sm font-medium text-gray-900 dark:text-dark-white">
-                                Currency <br />
-                                <span className="text-gray-400">
-                                  {' '}
-                                  Prices will be converted into this currency
-                                </span>
-                              </dt>
-                              <dd className="mt-1 flex text-sm text-gray-900 sm:mt-0 sm:col-span-2">
-                                <span className="grow"></span>
-                                <span className="flex items-center ml-4 shrink-0">
-                                  <div>
-                                    <select
-                                      id="location"
-                                      name="location"
-                                      className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md dark:bg-dark-level-one dark:text-dark-white"
-                                      value={currency}
-                                      onChange={(e) =>
-                                        updateCurrency(e.target.value)
-                                      }
-                                    >
-                                      {currencyCode.sort().map((code) => (
-                                        <option key={code}>{code}</option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                </span>
-                              </dd>
-                            </div>
-                          </dl>
-                        </div>
-
                       </div>
                     </div>
                   </div>

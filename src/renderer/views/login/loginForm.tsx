@@ -208,7 +208,6 @@ export default function LoginForm({ isLock, replaceLock, runDeleteUser }) {
         return;
       }
 
-      console.log("clientjstokenToSend:", clientjstokenToSend);
       // Is logged in?
       if (!clientjstokenToSend.logged_in) {
         openNotification('webtokenNotLoggedIn');
@@ -276,6 +275,8 @@ export default function LoginForm({ isLock, replaceLock, runDeleteUser }) {
       navigate('/stats');
     } else {
       handleError();
+      // This login replaced the QR session, so its code is no longer valid.
+      if (loginMethod === 'QR' && responseStatus.responseStatus !== 'playingElsewhere') setQrAttempt((attempt) => attempt + 1);
     }
 
     console.log("loading status:", getLoadingButton)
@@ -306,6 +307,8 @@ export default function LoginForm({ isLock, replaceLock, runDeleteUser }) {
   const [loginMethod, setLoginMethod] = useState<LoginMethod>('QR');
   const [sendSubmit, shouldSubmit] = useState(false);
   const [qrURL, setQrURL] = useState('');
+  const [qrAttempt, setQrAttempt] = useState(0);
+  const [qrFailed, setQrFailed] = useState(false);
   if (seenOnce == false) {
     document.addEventListener('keyup', ({ key }) => {
       if (key == 'Enter') {
@@ -338,15 +341,17 @@ export default function LoginForm({ isLock, replaceLock, runDeleteUser }) {
       return;
     }
 
+    let isCurrent = true;
+    setQrURL('');
+    setQrFailed(false);
     window.electron.ipcRenderer.once('qrLogin:show', (pack) => {
-      setQrURL(pack);
+      if (isCurrent) setQrURL(pack);
     });
 
     window.electron.ipcRenderer
       .startQRLogin(storeRefreshToken)
       .then((responseStatus) => {
         // Notification and react
-        console.log('response status', responseStatus);
         const HandleClass = new HandleLogin(responseStatus.responseStatus);
         const hasDetailedQRError = responseStatus.responseStatus !== 'loggedIn' &&
           showQRLoginError(responseStatus);
@@ -362,14 +367,19 @@ export default function LoginForm({ isLock, replaceLock, runDeleteUser }) {
           setLoadingButton(false);
           navigate('/stats');
         } else {
+          if (isCurrent) {
+            setQrURL('');
+            setQrFailed(true);
+          }
           handleError();
         }
       });
 
     return () => {
+      isCurrent = false;
       window.electron.ipcRenderer.cancelQRLogin();
     };
-  }, [loginMethod, storeRefreshToken]);
+  }, [loginMethod, storeRefreshToken, qrAttempt]);
 
   return (
     <>
@@ -548,9 +558,26 @@ export default function LoginForm({ isLock, replaceLock, runDeleteUser }) {
               </div>
             ) : (
               <>
-                <div className="flex justify-center bg-white py-4">
-                  <QRCode size={235} value={qrURL} viewBox={`0 0 235 235`} />
+                <div
+                  className="mx-auto flex items-center justify-center rounded-xl"
+                  // A QR code needs a light background to be scanned reliably.
+                  style={{ backgroundColor: '#ffffff', width: 267, height: 267 }}
+                >
+                  {qrURL ? (
+                    <QRCode size={235} value={qrURL} viewBox={`0 0 235 235`} />
+                  ) : (
+                    <span className="text-sm" style={{ color: '#374151' }}>
+                      {qrFailed ? 'This QR code no longer works.' : 'Loading QR code…'}
+                    </span>
+                  )}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setQrAttempt((attempt) => attempt + 1)}
+                  className="mx-auto mt-3 block text-sm font-medium text-green-600 hover:text-green-700"
+                >
+                  Get a new QR code
+                </button>
                 <div className="flex pt-2 items-center">
                   <input
                     id="remember-me"

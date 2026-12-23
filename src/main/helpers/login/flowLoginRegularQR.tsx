@@ -23,8 +23,6 @@ export async function flowLoginRegularQR(doStoreLogin: boolean): Promise<{
     console.log('Start with QR');
 
     session.on('authenticated', async () => {
-      console.log(`Logged into Steam as ${session.accountName}`);
-
       if (doStoreLogin) {
         storeRefreshToken(session.accountName, session.refreshToken);
       }

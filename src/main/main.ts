@@ -5,28 +5,20 @@ import GlobalOffensive from 'globaloffensive';
 import os from 'os';
 import path from 'path';
 import 'regenerator-runtime/runtime';
-import { CurrencyReturnValue } from '../shared/Interfaces.tsx/IPCReturn';
 import { LoginCommandReturnPackage } from '../shared/Interfaces.tsx/store';
 import SteamUser from 'steam-user';
 const TradeOfferManager = require('steam-tradeoffer-manager');
 const SteamID = require('steamid');
 import { LoginGenerator } from './helpers/classes/IPCGenerators/loginGenerator';
-import { currency } from './helpers/classes/steam/currency';
 import { fetchItems } from './helpers/classes/steam/items/getCommands';
-import {
-  currencyCodes,
-  pricingEmitter,
-  runItems,
-} from './helpers/classes/steam/pricing';
+import { currencyCodes } from './helpers/classes/steam/pricing';
 import {
   deleteUserData,
-  getCSFloatApiKey,
   getPriceEmpireApiKey,
   getPriceEmpireExcludedPortfolios,
   getRefreshToken,
   getValue,
   setAccountPosition,
-  setCSFloatApiKey,
   setPriceEmpireApiKey,
   setPriceEmpireExcludedPortfolios,
   setValue,
@@ -39,7 +31,7 @@ import {
 import { login } from './helpers/classes/steam/steam';
 import { tradeUps } from './helpers/classes/steam/tradeup';
 import MenuBuilder from './menu';
-import { getGithubVersion } from './scripts/versionHelper';
+import { getGithubVersion, isNewerVersion } from './scripts/versionHelper';
 import { resolveHtmlPath } from './util';
 import {
   createSavedProfileReportWorkbook,
@@ -51,12 +43,15 @@ import {
   getPriceEmpirePortfolioItems,
   reportItemKey,
 } from './helpers/priceEmpirePortfolio';
+import type { PriceEmpirePortfolioAverageCost } from './helpers/priceEmpirePortfolio';
 // import log from 'electron-log';
 import log from 'electron-log';
 import { autoUpdater } from 'electron-updater';
 import { emitterAccount } from '../emitters';
 import { flowLoginRegularQR } from './helpers/login/flowLoginRegularQR';
 import find from 'find-process';
+import { StorageMover } from './helpers/storageMoves';
+import type { MoveResult, StorageMove } from './helpers/storageMoves';
 
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
@@ -137,31 +132,6 @@ async function checkSteam(): Promise<{
 checkSteam();
 
 // Define helpers
-var ByteBuffer = require('bytebuffer');
-const Protos = require('globaloffensive/protobufs/generated/_load.js');
-const Language = require('globaloffensive/language.js');
-const currencyClass = new currency();
-// Keep the price catalog and IPC handler ready before the Game Coordinator
-// connects. Overview can therefore request prices immediately after an
-// inventory appears instead of silently losing the first request.
-const pricingProvider = new runItems(null);
-getCSFloatApiKey().then((apiKey) => pricingProvider.setCSFloatApiKey(apiKey));
-pricingEmitter.on('result', (message) => {
-  mainWindow?.webContents.send('pricing', [message]);
-});
-ipcMain.on('getPrice', async (_event, info) => {
-  const itemRows = Array.isArray(info) ? info : info?.itemRows;
-  pricingProvider.handleItem(Array.isArray(itemRows) ? itemRows : [], {
-    includeCSFloat: Boolean(info?.includeCSFloat),
-  });
-});
-ipcMain.handle('csfloat-api-key-configured', async () => Boolean(await getCSFloatApiKey()));
-ipcMain.handle('set-csfloat-api-key', async (_event, apiKey) => {
-  const normalizedKey = typeof apiKey === 'string' ? apiKey.trim() : '';
-  await setCSFloatApiKey(normalizedKey);
-  pricingProvider.setCSFloatApiKey(normalizedKey);
-  return Boolean(normalizedKey);
-});
 ipcMain.handle('pricempire-api-key-configured', async () => Boolean(await getPriceEmpireApiKey()));
 ipcMain.handle('set-pricempire-api-key', async (_event, apiKey) => {
   const normalizedKey = typeof apiKey === 'string' ? apiKey.trim() : '';
@@ -181,6 +151,9 @@ let activeSteamSessionToken = 0;
 let activeSteamUsername = '';
 let activeCSGOSession: any = null;
 let disposeActiveSteamSession: (() => void) | null = null;
+let activeStorageMover: StorageMover | null = null;
+let pauseInventoryEvents: (() => void) | null = null;
+let pendingLoginUser: any = null;
 let savedCapacityQueue: Promise<void> = Promise.resolve();
 const CS2_INVENTORY_LIMIT = 1000;
 const MAX_CS2_TRADE_OFFER_ITEMS = 1000;
@@ -219,9 +192,9 @@ function refreshSavedAccountCapacity(username: string): Promise<{
     }>((resolve, reject) => {
       const temporaryUser = new SteamUser({
         autoRelogin: false,
-        // Steam-user's TCP implementation is the compatible client-session
-        // transport for Game Coordinator inventory requests.
-        protocol: (SteamUser as any).EConnectionProtocol.TCP,
+        // Some networks drop Steam CM TCP traffic. WebSocket CM connections
+        // use the same Steam session protocol over a reachable transport.
+        protocol: (SteamUser as any).EConnectionProtocol.WebSocket,
       });
       const temporaryCSGO = new GlobalOffensive(temporaryUser);
       let finished = false;
@@ -237,6 +210,7 @@ function refreshSavedAccountCapacity(username: string): Promise<{
         clearTimeout(timeout);
         temporaryCSGO.removeAllListeners();
         temporaryUser.removeAllListeners();
+        temporaryUser.on('error', () => undefined);
         temporaryUser.gamesPlayed([]);
         temporaryUser.logOff();
         if (error) {
@@ -373,7 +347,7 @@ async function fetchSavedProfileItems(username: string, account: any): Promise<S
   return new Promise((resolve, reject) => {
     const temporaryUser = new SteamUser({
       autoRelogin: false,
-      protocol: (SteamUser as any).EConnectionProtocol.TCP,
+      protocol: (SteamUser as any).EConnectionProtocol.WebSocket,
     });
     const temporaryCSGO = new GlobalOffensive(temporaryUser);
     let finished = false;
@@ -385,6 +359,7 @@ async function fetchSavedProfileItems(username: string, account: any): Promise<S
       clearTimeout(timeout);
       temporaryCSGO.removeAllListeners();
       temporaryUser.removeAllListeners();
+      temporaryUser.on('error', () => undefined);
       try {
         temporaryUser.gamesPlayed([]);
         temporaryUser.logOff();
@@ -476,6 +451,7 @@ async function exportSavedProfileInventoryReport() {
 
     let priceEmpireQuantities: Map<string, number> | null = null;
     let priceEmpireItemNames: Map<string, string> | null = null;
+    let priceEmpirePortfolioAverageCosts: PriceEmpirePortfolioAverageCost[] = [];
     let priceEmpireWarning = '';
     let priceEmpirePortfolioCount = 0;
     let excludedPriceEmpirePortfolioCount = 0;
@@ -490,6 +466,7 @@ async function exportSavedProfileInventoryReport() {
         );
         priceEmpireQuantities = new Map();
         priceEmpireItemNames = new Map();
+        priceEmpirePortfolioAverageCosts = portfolioData.portfolioAverageCosts;
         portfolioData.quantities.forEach((quantity, itemName) => {
           const itemKey = reportItemKey(itemName);
           priceEmpireQuantities!.set(itemKey, (priceEmpireQuantities!.get(itemKey) || 0) + quantity);
@@ -538,6 +515,7 @@ async function exportSavedProfileInventoryReport() {
     const workbook = await createSavedProfileReportWorkbook(
       profiles.map((profile) => profile.displayName),
       reportRows,
+      priceEmpirePortfolioAverageCosts,
     );
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const reportPath = path.join(app.getPath('downloads'), `casemove-inventory-report-${timestamp}.xlsx`);
@@ -736,7 +714,6 @@ app.on('window-all-closed', () => {
   }
 });
 
-let myWindow = null as any;
 const gotTheLock = app.requestSingleInstanceLock();
 const reactNombers = false;
 
@@ -745,9 +722,9 @@ if (!gotTheLock) {
 } else {
   app.on('second-instance', (_event, _commandLine, _workingDirectory) => {
     // Someone tried to run a second instance, we should focus our window.
-    if (myWindow) {
-      if (myWindow.isMinimized()) myWindow.restore();
-      myWindow.focus();
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
     }
   });
   app
@@ -849,18 +826,7 @@ ipcMain.on('needUpdate', async (event: any) => {
   try {
     if (gitHub == 0) {
       getGithubVersion(process.platform).then((returnValue) => {
-        // Get the current version
-        const version = parseInt(
-          app.getVersion().toString().replaceAll('.', ''),
-        );
-
-        // Check success status
-        let successStatus: boolean = false;
-        if (returnValue.version > version) {
-          successStatus = true;
-        } else {
-          successStatus = false;
-        }
+        const successStatus = isNewerVersion(returnValue.version, app.getVersion());
 
         // Send the event back back
         event.reply('needUpdate-reply', {
@@ -882,7 +848,10 @@ ipcMain.on('needUpdate', async (event: any) => {
 // Return 4 = Wrong password
 // Return 5 = Unknown
 // Return 6 = Error with loginkey
-async function sendLoginReply(event: any) {
+async function sendLoginReply(event: any, user: any) {
+  // Stop the 45-second login timer of this attempt. It would otherwise answer
+  // the next account's login with an error.
+  user.emit('loginSettled');
   event.reply('login-reply', ClassLoginResponse.returnValue);
 }
 
@@ -920,23 +889,26 @@ emitterAccount.on(
     activeSteamSessionToken = sessionToken;
     activeSteamUsername = username;
     activeCSGOSession = null;
+    activeStorageMover = null;
+    pauseInventoryEvents = null;
     disposeActiveSteamSession?.();
     disposeActiveSteamSession = null;
 
-    log.info(`[login] starting Steam session for ${username}`);
+    pendingLoginUser?.emit('loginSettled');
+    pendingLoginUser = user;
+    log.info(`[login] starting Steam session`);
     confirmedStoredAssetIDs.clear();
     knownStorageUnits.clear();
     user.once('loggedOn', () => {
-      log.info(`[login] Steam accepted session for ${username}`);
+      log.info(`[login] Steam accepted the session`);
     });
     user.once('error', (error) => {
-      log.warn(`[login] Steam session error for ${username}: ${String(error)}`);
+      log.warn(`[login] Steam session error: ${String(error)}`);
     });
 
     // Success
     user.once('accountInfo', (displayName) => {
       if (sessionToken !== activeSteamSessionToken) return;
-      console.log('Logged into Steam as main ' + displayName);
       getValue('pricing.currency').then((returnValue) => {
         if (returnValue == undefined) {
           setValue(
@@ -986,7 +958,7 @@ emitterAccount.on(
                     }
                     ClassLoginResponse.setResponseStatus('loggedIn');
                     ClassLoginResponse.setPackage(returnPackage);
-                    sendLoginReply(event);
+                    sendLoginReply(event, user);
                   });
               });
           }
@@ -1004,14 +976,16 @@ emitterAccount.on(
         startGameCoordinator();
       };
 
+      let resolveGCResponse: any = null;
       let GCResponse = new Promise((resolve) => {
+        resolveGCResponse = resolve;
         user.once('playingState', function (blocked, _playingApp) {
           if (!blocked) {
             startGameCoordinatorOnce(resolve);
           } else {
             ClassLoginResponse.setEmptyPackage();
             ClassLoginResponse.setResponseStatus('playingElsewhere');
-            sendLoginReply(event);
+            sendLoginReply(event, user);
             resolve('error');
           }
         });
@@ -1021,7 +995,7 @@ emitterAccount.on(
       // CS2 coordinator after a brief fallback delay so saved-profile login
       // cannot remain pending forever.
       setTimeout(() => {
-        startGameCoordinatorOnce();
+        startGameCoordinatorOnce(resolveGCResponse);
       }, 1500);
 
       // Run the timeout
@@ -1064,12 +1038,16 @@ emitterAccount.on(
           console.log(
             'GC didnt start in time, adding CSGO to the library and retrying.',
           );
+          if (csgo.haveGCSession || sessionToken !== activeSteamSessionToken) return;
           user.requestFreeLicense([730], function (err, packageIds, appIds) {
+            // A slow connection can finish while the licence is requested.
+            if (csgo.haveGCSession || sessionToken !== activeSteamSessionToken) return;
             if (err) {
               console.log(err);
               ClassLoginResponse.setEmptyPackage();
               ClassLoginResponse.setResponseStatus('playingElsewhere');
-              sendLoginReply(event);
+              sendLoginReply(event, user);
+              return;
             }
             console.log('Granted package: ', packageIds);
             console.log('Granted App: ', appIds);
@@ -1080,6 +1058,7 @@ emitterAccount.on(
     });
 
     // Steam guard
+    csgo.on('error', (error) => log.warn(`[login] CS2 session error: ${String(error)}`));
     user.once('steamGuard', function (domain, callback, lastCodeWrong) {
       domain;
       callback;
@@ -1089,12 +1068,12 @@ emitterAccount.on(
 
         ClassLoginResponse.setEmptyPackage();
         ClassLoginResponse.setResponseStatus('steamGuardCodeIncorrect');
-        sendLoginReply(event);
+        sendLoginReply(event, user);
       } else {
         cancelLogin(user);
         ClassLoginResponse.setEmptyPackage();
         ClassLoginResponse.setResponseStatus('steamGuardError');
-        sendLoginReply(event);
+        sendLoginReply(event, user);
       }
     });
 
@@ -1123,9 +1102,11 @@ ipcMain.on(
     secretKey = null,
     clientjstoken = null,
   ) => {
+    // Choosing a saved profile or a password replaces a QR login in progress.
+    emitterAccount.emit('qrLogin:cancel');
     let user = new SteamUser({
       renewRefreshTokens: true,
-      protocol: (SteamUser as any).EConnectionProtocol.TCP,
+      protocol: (SteamUser as any).EConnectionProtocol.WebSocket,
     });
     user.on('refreshToken', (refreshToken) => {
       if (shouldRemember) {
@@ -1154,7 +1135,6 @@ ipcMain.on(
         clientjstoken,
       )
       .then((returnValue: any) => {
-        console.log(returnValue);
         event.reply('login-reply', returnValue);
       });
   },
@@ -1166,7 +1146,7 @@ emitterAccount.on('qrLogin:show', async (qrChallengeLogin) => {
 ipcMain.on('startQRLogin', async (event, shouldRemember) => {
   let user = new SteamUser({
     renewRefreshTokens: true,
-    protocol: (SteamUser as any).EConnectionProtocol.TCP,
+      protocol: (SteamUser as any).EConnectionProtocol.WebSocket,
   });
   let csgo = new GlobalOffensive(user);
   let loginClass = new login();
@@ -1244,6 +1224,7 @@ async function startEvents(csgo, user, sessionToken) {
 
   if (!isActiveSession()) return;
   activeCSGOSession = csgo;
+  activeStorageMover = new StorageMover(csgo, GlobalOffensive.ItemCustomizationNotification as any);
   // Trade offers use the authenticated web session of the currently active
   // account. No public inventory endpoint is involved, so trade-held items
   // remain part of the inventory data shown in the renderer.
@@ -1265,59 +1246,13 @@ async function startEvents(csgo, user, sessionToken) {
   });
   user.webLogOn();
 
-  pricingProvider.steamUser = user;
-
-  // Trade up handlers
-  ipcMain.on('getTradeUpPossible', async (event, itemsToGet) => {
-    tradeUpClass.getPotentitalOutcome(itemsToGet).then((returnValue) => {
-      pricingProvider.handleTradeUp(returnValue);
-      event.reply('getTradeUpPossible-reply', returnValue);
-    });
-  });
-  ipcMain.on('processTradeOrder', async (_event, idsToProcess, rarityToUse) => {
-    const rarObject = {
-      0: '00000A00',
-      1: '01000A00',
-      2: '02000A00',
-      3: '03000A00',
-      4: '04000A00',
-      10: '0a000a00',
-      11: '0b000a00',
-      12: '0c000a00',
-      13: '0d000a00',
-      14: '0e000a00',
-    };
-    let idsToUse = [] as any;
-    idsToProcess.forEach((element) => {
-      idsToUse.push(parseInt(element));
-    });
-    let tradeupPayLoad = new ByteBuffer(
-      1 + 2 + idsToUse.length * 8,
-      ByteBuffer.LITTLE_ENDIAN,
-    );
-    tradeupPayLoad.append(rarObject[rarityToUse], 'hex');
-    for (let id of idsToUse) {
-      tradeupPayLoad.writeUint64(id);
-    }
-    await csgo._send(Language.Craft, null, tradeupPayLoad);
-  });
-
-  // Open container
-  ipcMain.on('openContainer', async (_event, itemsToOpen) => {
-    let containerPayload = new ByteBuffer(16, ByteBuffer.LITTLE_ENDIAN);
-    containerPayload.append('0000000000000000', 'hex');
-    for (let id of itemsToOpen) {
-      containerPayload.writeUint64(parseInt(id));
-    }
-    await csgo._send(Language.UnlockCrate, null, containerPayload);
-  });
-
   // CSGO listeners
   // Inventory events
   async function startChangeEvents() {
     console.log('Start events');
     csgo.on('itemRemoved', (item) => {
       if (
+        item &&
         !Object.keys(item).includes('casket_id') &&
         !Object.keys(item).includes('casket_contained_item_count')
       ) {
@@ -1427,6 +1362,7 @@ async function startEvents(csgo, user, sessionToken) {
     csgo.removeAllListeners('itemChanged');
     csgo.removeAllListeners('itemAcquired');
   }
+  pauseInventoryEvents = removeInventoryListeners;
   ipcMain.removeAllListeners('refreshInventory');
   ipcMain.on('refreshInventory', async () => {
     removeInventoryListeners();
@@ -1449,133 +1385,6 @@ async function startEvents(csgo, user, sessionToken) {
     user.gamesPlayed([730]);
     console.log('Retrying');
   });
-  // Rename Storage units
-  ipcMain.on('renameStorageUnit', async (event, itemID, newName) => {
-    csgo.nameItem(0, itemID, newName);
-    csgo.once('itemCustomizationNotification', (itemIds, notificationType) => {
-      if (
-        notificationType ==
-        GlobalOffensive.ItemCustomizationNotification.NameItem
-      ) {
-        event.reply('renameStorageUnit-reply', [1, itemIds[0]]);
-      }
-    });
-  });
-
-  // Set item positions
-  ipcMain.on('setItemsPositions', async (_event, dictOfItems) => {
-    await csgo._send(
-      Language.SetItemPositions,
-      Protos.CMsgSetItemPositions,
-      dictOfItems,
-    );
-  });
-
-  // Set item positions
-  ipcMain.on(
-    'setItemEquipped',
-    async (_event, item_id, item_name, itemClass) => {
-      item_name;
-
-      await csgo._send(
-        Language.k_EMsgGCAdjustItemEquippedState,
-        Protos.CMsgAdjustItemEquippedState,
-        {
-          item_id: item_id,
-          new_class: itemClass,
-          new_slot: 0,
-          swap: 0,
-        },
-      );
-    },
-  );
-
-  // Remove items from storage unit
-  ipcMain.on(
-    'removeFromStorageUnit',
-    async (event, casketID, itemID, fastMode) => {
-      removeInventoryListeners();
-      if (fastMode == false) {
-        let finished = false;
-        const finish = (result) => {
-          if (finished) return;
-          finished = true;
-          clearTimeout(timeout);
-          csgo.removeListener('itemCustomizationNotification', onNotification);
-          event.reply('removeFromStorageUnit-reply', result);
-        };
-        const onNotification = (itemIds, notificationType) => {
-          if (
-            notificationType ==
-            GlobalOffensive.ItemCustomizationNotification.CasketRemoved
-          ) {
-            console.log(itemIds + ' got an item removed from it');
-            confirmedStoredAssetIDs.delete(String(itemID));
-            finish([1, itemIds[0]]);
-          }
-        };
-        const timeout = setTimeout(
-          () => finish([0, 'Steam did not confirm the item removal in time.']),
-          8000,
-        );
-        // Listen before sending the request. A different item-customisation
-        // notification must not consume the one confirmation we are waiting for.
-        csgo.on('itemCustomizationNotification', onNotification);
-        csgo.removeFromCasket(casketID, itemID);
-      } else {
-        csgo.removeFromCasket(casketID, itemID);
-      }
-    },
-  );
-
-  // Move to Storage Unit
-  ipcMain.on('moveToStorageUnit', async (event, casketID, itemID, fastMode) => {
-    removeInventoryListeners();
-    if (fastMode == false) {
-      let finished = false;
-      const finish = (result) => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timeout);
-        csgo.removeListener('itemCustomizationNotification', onNotification);
-        event.reply('moveToStorageUnit-reply', result);
-      };
-      const onNotification = (itemIds, notificationType) => {
-          if (
-            notificationType ==
-            GlobalOffensive.ItemCustomizationNotification.CasketAdded
-          ) {
-            console.log(itemIds[0] + ' got an item added to it');
-            confirmedStoredAssetIDs.add(String(itemID));
-            finish([1, itemIds[0]]);
-        }
-      };
-      const timeout = setTimeout(
-        () => finish([0, 'Steam did not confirm the item insertion in time.']),
-        8000,
-      );
-      csgo.on('itemCustomizationNotification', onNotification);
-      csgo.addToCasket(casketID, itemID);
-    } else {
-      csgo.addToCasket(casketID, itemID);
-    }
-  });
-
-  // Get storage unit contents
-  ipcMain.on('getCasketContents', async (event, casketID, _casketName) => {
-    await csgo.getCasketContents(casketID, async function (err, items) {
-      fetchItemClass.convertStorageData(items).then((returnValue) => {
-        tradeUpClass.getTradeUp(returnValue).then((newReturnValue: any) => {
-          event.reply('getCasketContent-reply', [1, newReturnValue]);
-          console.log('Casket contains: ', newReturnValue.length);
-        });
-      });
-
-      if (err) {
-        event.reply('getCasketContent-reply', [0]);
-      }
-    });
-  });
   // Get commands from Renderer
   ipcMain.on('signOut', async () => {
     clearForNewSession();
@@ -1589,20 +1398,19 @@ async function startEvents(csgo, user, sessionToken) {
     csgo.removeAllListeners('disconnectedFromGC');
 
     user.logOff();
-    pricingEmitter.removeAllListeners('result');
     // Remove for user
     user.removeAllListeners('error');
     user.removeAllListeners('disconnected');
     user.removeAllListeners('loggedOn');
     user.removeAllListeners('webSession');
+    user.removeAllListeners('wallet');
+    // A closed session may still report an error; without a listener Node.js
+    // would treat it as a crash of the whole application.
+    user.on('error', (error) => log.warn(`[session] closed session error: ${String(error)}`));
     activeTradeManager = null;
     tradeManagerError = 'Steam trade session is not ready yet.';
 
     // IPC
-    ipcMain.removeAllListeners('renameStorageUnit');
-    ipcMain.removeAllListeners('removeFromStorageUnit');
-    ipcMain.removeAllListeners('moveToStorageUnit');
-    ipcMain.removeAllListeners('getCasketContents');
     ipcMain.removeAllListeners('refreshInventory');
     ipcMain.removeAllListeners('retryConnection');
     ipcMain.removeAllListeners('signOut');
@@ -1614,43 +1422,81 @@ async function startEvents(csgo, user, sessionToken) {
     if (isActiveSession()) {
       activeSteamSessionToken += 1;
       activeCSGOSession = null;
+      activeStorageMover = null;
+      pauseInventoryEvents = null;
     }
   }
 
   disposeActiveSteamSession = clearForNewSession;
 }
 
-// Get currency
-ipcMain.on('getCurrency', async (event) => {
-  getValue('pricing.currency').then((returnValue: string) => {
-    currencyClass.getRate(returnValue).then((response) => {
-      let returnObject: CurrencyReturnValue = {
-        currency: returnValue,
-        rate: response as number,
-      };
-      event.reply('getCurrency-reply', returnObject);
-    });
-  });
+// Storage Unit commands. Each request has its own answer, so a late reply can
+// never be mistaken for the answer to the next request.
+ipcMain.handle('storage-move', async (_event, request: StorageMove, fastMode: boolean): Promise<MoveResult> => {
+  const mover = activeStorageMover;
+  if (!mover) return [0, 'Casemove is not connected to CS2.'];
+  const itemID = String(request.itemID);
+
+  pauseInventoryEvents?.();
+  if (request.direction === 'from') confirmedStoredAssetIDs.delete(itemID);
+  if (fastMode) {
+    mover.sendFast(request);
+    return [1, String(request.casketID)];
+  }
+  const result = await mover.move(request);
+  if (result[0] === 1 && request.direction === 'to' && mover === activeStorageMover) {
+    confirmedStoredAssetIDs.add(itemID);
+  }
+  return result;
 });
 
-// Purchase tracker values are stored in USD at the exchange rate that was
-// available when the transaction was entered. This keeps historical cost
-// basis stable when display currencies change later.
-ipcMain.handle('convert-currency', async (_event, from: string, to: string, amount: number) => {
-  const normalizedFrom = String(from || '').toUpperCase();
-  const normalizedTo = String(to || '').toUpperCase();
-  const numericAmount = Number(amount);
-  if (!normalizedFrom || !normalizedTo || !Number.isFinite(numericAmount)) {
-    throw new Error('Invalid currency conversion request.');
+ipcMain.handle('storage-verify', async (_event, requests: StorageMove[]): Promise<string[]> => {
+  const mover = activeStorageMover;
+  if (!mover) return requests.map((request) => String(request.itemID));
+  const failedIDs = await mover.verify(requests);
+  if (mover === activeStorageMover) {
+    requests.forEach((request) => {
+      const itemID = String(request.itemID);
+      if (request.direction === 'to' && !failedIDs.includes(itemID)) {
+        confirmedStoredAssetIDs.add(itemID);
+      }
+    });
   }
-  if (normalizedFrom === normalizedTo) return numericAmount;
+  return failedIDs;
+});
 
-  const fromRate = Number(await currencyClass.getRate(normalizedFrom));
-  const toRate = Number(await currencyClass.getRate(normalizedTo));
-  if (!Number.isFinite(fromRate) || fromRate <= 0 || !Number.isFinite(toRate) || toRate <= 0) {
-    throw new Error(`Exchange rate for ${normalizedFrom} or ${normalizedTo} is unavailable.`);
+ipcMain.handle('storage-contents', async (_event, casketID) => {
+  if (!activeCSGOSession) return [0, 'Casemove is not connected to CS2.'];
+  try {
+    const items = await getSavedStorageContents(activeCSGOSession, String(casketID));
+    const rows = await fetchItemClass.convertStorageData(items);
+    return [1, await tradeUpClass.getTradeUp(rows)];
+  } catch (error: any) {
+    return [0, error?.message || 'Steam did not return the Storage Unit.'];
   }
-  return (numericAmount / fromRate) * toRate;
+});
+
+ipcMain.handle('storage-rename', async (_event, itemID, newName) => {
+  const csgo = activeCSGOSession;
+  if (!csgo) return [0, 'Casemove is not connected to CS2.'];
+  return new Promise((resolve) => {
+    const finish = (result) => {
+      clearTimeout(timeout);
+      csgo.removeListener('itemCustomizationNotification', onNotification);
+      resolve(result);
+    };
+    const onNotification = (itemIds, notificationType) => {
+      if (notificationType == GlobalOffensive.ItemCustomizationNotification.NameItem) {
+        finish([1, itemIds[0]]);
+      }
+    };
+    const timeout = setTimeout(
+      () => finish([0, 'Steam did not confirm the new name in time.']),
+      10000,
+    );
+    csgo.on('itemCustomizationNotification', onNotification);
+    csgo.nameItem(0, itemID, newName);
+  });
 });
 
 // Set initial settings

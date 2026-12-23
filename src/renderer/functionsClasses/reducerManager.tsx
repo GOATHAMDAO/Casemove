@@ -7,9 +7,7 @@ const names = {
   moveFrom: 'moveFromReducer',
   moveTo: 'moveToReducer',
   settings: 'settingsReducer',
-  pricing: 'pricingReducer',
-  tradeUp: 'tradeUpReducer',
-  modalTrade: 'modalTradeReducer'
+  pricing: 'pricingReducer'
 }
 
 export class ReducerManager{

@@ -171,7 +171,6 @@ function StorageUnits() {
               >
                 <RowHeader headerName='Product' sortName='Product name'/>
                 <RowHeaderCondition headerName='Collection' sortName='Collection' condition='Collections'/>
-                <RowHeaderCondition headerName='Price' sortName='Price' condition='Price'/>
                 <RowHeaderCondition headerName='Stickers/Patches' sortName='Stickers' condition='Stickers/patches'/>
                 <RowHeaderCondition headerName='Float' sortName='wearValue' condition='Float'/>
                 <RowHeaderCondition headerName='Rarity' sortName='Rarity' condition='Rarity'/>

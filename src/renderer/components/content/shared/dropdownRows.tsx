@@ -7,7 +7,6 @@ import { classNames } from './filters/inventoryFunctions';
 import { moveFromReset } from '../../../../renderer/store/actions/moveFromActions';
 
 const columns = [
-  { id: 1, name: 'Price' },
   { id: 2, name: 'Float' },
   { id: 3, name: 'Stickers/patches' },
   { id: 4, name: 'Storage' },
@@ -22,7 +21,10 @@ const inventoryColumns = [
 export default function ColumnsDropDown() {
   const settingsData = useSelector((state: any) => state.settingsReducer);
 
-  const [activeColumns, setActiveColums] = useState(settingsData.columns);
+  const [activeColumns, setActiveColums] = useState(
+    // Older versions saved a Price column; prices are no longer shown.
+    settingsData.columns.filter((column) => column !== 'Price'),
+  );
   const dispatch = useDispatch();
 
   async function handleCheck(nameToUse) {

@@ -56,6 +56,10 @@ export class login {
         clearTimeout(loginTimeout);
         resolve(value);
       };
+      steamuser.once('loginSettled', () => {
+        settled = true;
+        clearTimeout(loginTimeout);
+      });
       this.username = username;
       this.password = password;
       this.shouldRemember = shouldRemember;

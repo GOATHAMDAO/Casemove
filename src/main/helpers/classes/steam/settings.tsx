@@ -79,6 +79,10 @@ export async function storeUserAccount(
   steamID,
   secretKey: string | null
 ) {
+  // Ask Steam first and read the store afterwards. A copy read before the
+  // request would overwrite tokens and profiles saved while it was running.
+  const profileDetails = await getSteamProfileDetails(String(steamID));
+
   // Get account details
   let accountDetails = store.get('account');
   if (accountDetails == undefined) {
@@ -90,7 +94,6 @@ export async function storeUserAccount(
   }
 
   // Do not clear an already cached avatar if Steam is temporarily unavailable.
-  const profileDetails = await getSteamProfileDetails(String(steamID));
   const imageURL = profileDetails.imageURL || accountDetails[username]['imageURL'];
 
   // Add to account details
@@ -123,19 +126,23 @@ export function refreshSavedProfileDetails(): Promise<Record<string, any>> {
   }
 
   savedProfileRefreshPromise = (async () => {
-    const accountDetails = (store.get('account') || {}) as Record<string, any>;
+    const savedAccounts = (store.get('account') || {}) as Record<string, any>;
     let hasChanges = false;
 
     const profiles = await Promise.all(
-      Object.values(accountDetails).map(async (account) => ({
-        account,
+      Object.entries(savedAccounts).map(async ([username, account]) => ({
+        username,
         profileDetails: account?.steamID
           ? await getSteamProfileDetails(String(account.steamID))
           : {},
       })),
     );
 
-    for (const { account, profileDetails } of profiles) {
+    // Read again: a token may have been renewed or a profile deleted meanwhile.
+    const accountDetails = (store.get('account') || {}) as Record<string, any>;
+    for (const { username, profileDetails } of profiles) {
+      const account = accountDetails[username];
+      if (!account) continue;
       if (profileDetails.imageURL && profileDetails.imageURL !== account.imageURL) {
         account.imageURL = profileDetails.imageURL;
         hasChanges = true;
@@ -163,6 +170,8 @@ export async function setAccountPosition(username, newPosition) {
   if (accountDetails == undefined) {
     accountDetails = {};
   }
+
+  if (!accountDetails[username]) return;
 
   // Add to account details
   accountDetails[username]['position'] = newPosition;

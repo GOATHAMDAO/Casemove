@@ -2,6 +2,7 @@ import { CheckIcon, ExclamationCircleIcon, RefreshIcon } from '@heroicons/react/
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { createCSGOImage } from '../../functionsClasses/createCSGOImage';
+import { ItemRarityImage } from '../../components/content/shared/itemRarity';
 
 type SavedAccount = {
   displayName?: string;
@@ -162,7 +163,18 @@ export default function AccountTransferPage() {
 
   async function sendOffer() {
     if (!recipient || selectedCount === 0 || sending) return;
-    if (!window.confirm(`Send ${selectedCount} item(s) to ${recipient}?`)) return;
+    const selectedLines = transferableItems
+      .map((item: any) => {
+        const quantity = (item.combined_ids || []).filter((id: any) => selectedIDs.has(String(id))).length;
+        const name = [item.item_name, item.item_wear_name].filter(Boolean).join(', ');
+        return quantity > 0 ? `${quantity} × ${name}` : '';
+      })
+      .filter(Boolean);
+    const shownLines = selectedLines.slice(0, 25);
+    if (selectedLines.length > shownLines.length) {
+      shownLines.push(`…and ${selectedLines.length - shownLines.length} more item type(s)`);
+    }
+    if (!window.confirm(`Send ${selectedCount} item(s) to ${recipient}?\n\n${shownLines.join('\n')}`)) return;
 
     setSending(true);
     setMessage('');
@@ -172,7 +184,9 @@ export default function AccountTransferPage() {
         itemIDs: Array.from(selectedIDs),
       });
       setSelectedIDs(new Set());
-      setMessage(`Trade offer ${result.offerID || ''} was sent to Steam.`);
+      setMessage(result.status === 'pending'
+        ? `Trade offer ${result.offerID || ''} is waiting for you: confirm it in Steam Guard on your phone, otherwise it will not be sent.`
+        : `Trade offer ${result.offerID || ''} was sent.`);
       window.electron.ipcRenderer.refreshInventory();
     } catch (error: any) {
       setMessage(error?.message || 'Steam could not send the trade offer.');
@@ -313,7 +327,7 @@ export default function AccountTransferPage() {
                   <span className={`flex h-5 w-5 items-center justify-center rounded border ${allSelected ? 'border-green-500 bg-green-500 text-white' : 'border-gray-300 dark:border-gray-600'}`}>
                     {allSelected && <CheckIcon className="h-4 w-4" />}
                   </span>
-                  <img className="h-10 w-10 object-contain" src={createCSGOImage(item.item_image_url || item.item_url)} alt="" />
+                  <ItemRarityImage itemRow={item} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-gray-900 dark:text-dark-white">{item.item_name}</span>
                     <span className="block text-xs text-gray-500 dark:text-gray-400">Transferable now</span>

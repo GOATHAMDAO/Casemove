@@ -23,7 +23,8 @@ const initialState: ModalMove = {
               ...state,
               moveOpen: true,
               modalPayload: action.payload.query[0].payload,
-              query: queryData
+              query: queryData,
+              totalFailed: initialState.totalFailed
           }
 
       case 'MOVE_MODAL_UPDATE':
@@ -34,7 +35,7 @@ const initialState: ModalMove = {
             moveOpen: false
           }
         }
-          let initialStoragesToClear = state.storageIdsToClearFrom
+          let initialStoragesToClear = [...state.storageIdsToClearFrom]
            if (!initialStoragesToClear.includes(state.query[0].payload.storageID)) {
             initialStoragesToClear.push(state.query[0].payload.storageID)
            }

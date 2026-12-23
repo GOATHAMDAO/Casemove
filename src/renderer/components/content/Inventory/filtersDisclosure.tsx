@@ -3,8 +3,6 @@ import { useDispatch, useSelector } from 'react-redux';
 import {
   filterInventoryAddOption,
 } from '../../../../renderer/store/actions/filtersInventoryActions';
-import { searchFilter } from '../../../../renderer/functionsClasses/filters/search';
-import { ConvertPrices } from '../../../../renderer/functionsClasses/prices';
 import { ReducerManager } from '../../../../renderer/functionsClasses/reducerManager';
 import { Filter, Filters } from '../../../../renderer/interfaces/filters';
 import _ from 'lodash';
@@ -32,30 +30,6 @@ export default function InventoryFiltersDisclosure({ClassFilters}) {
     );
   }
 
-
-  let inventoryToUse = [] as any;
-
-  if (
-    inventoryFilters.inventoryFiltered.length == 0 &&
-    inventoryFilters.inventoryFilter.length == 0
-  ) {
-    inventoryToUse = inventory.combinedInventory;
-  } else {
-    inventoryToUse = inventoryFilters.inventoryFiltered;
-  }
-
-  // Calculate inventory amount prices
-  let totalAmount = 0 as any;
-  let inventoryFilter = searchFilter(inventoryToUse, inventoryFilters, inventoryFilters)
-  const PricesClass = new ConvertPrices(settingsData, pricesResult)
-  inventoryFilter.forEach((projectRow) => {
-    let itemRowPricing = PricesClass.getPrice(projectRow)
-    if (itemRowPricing) {
-      let individualPrice = projectRow.combined_QTY as number * itemRowPricing
-      totalAmount += individualPrice = individualPrice ? individualPrice : 0
-    }
-  });
-  totalAmount = totalAmount.toFixed(0);
 
   let totalSeen = 0;
   let ignoreCategories: Array<Filter> = []

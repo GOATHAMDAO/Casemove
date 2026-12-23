@@ -16,9 +16,6 @@ import { State } from '../../../renderer/interfaces/states';
 import { getAllStorages } from '../../../renderer/functionsClasses/storageUnits/storageUnitsFunctions';
 import { downloadReport } from '../../../renderer/functionsClasses/downloadReport';
 import RightGraph from './rightGraph';
-import PortfolioValue from './portfolioValue';
-import PortfolioPerformance from './portfolioPerformance';
-
 
 
 function Content() {
@@ -191,7 +188,7 @@ function Content() {
 
             <div className="mt-8 bg-gray-50 dark:bg-dark-level-one">
               <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="mt-2 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="mt-2 grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div
                     key="Storage Units"
                     className="overflow-hidden bg-white shadow dark:bg-dark-level-three"
@@ -244,7 +241,6 @@ function Content() {
                       </div>
                     </div>
                   </div>
-                  <PortfolioValue />
                 </div>
               </div>
 
@@ -252,11 +248,8 @@ function Content() {
               {/* Activity table (small breakpoint and up) */}
               <div className="hidden sm:block">
                 <div className="max-w-6xl mx-auto mt-8 px-4 sm:px-6 lg:px-8">
-                  <div className="grid grid-rows-3 grid-flow-col gap-4 mt-2">
-                    <div className="align-middle mw-5 pl-5 pr-5 overflow-x-auto row-span-3 overflow-hidden bg-white dark:bg-dark-level-three">
-                      <PortfolioPerformance />
-                    </div>
-                    <div className="align-middle mw-5 overflow-x-auto row-span-3 pb-5 shadow overflow-hidden bg-white dark:bg-dark-level-three">
+                  <div className="mt-2 pb-5 shadow overflow-hidden bg-white dark:bg-dark-level-three">
+                    <div className="mx-auto max-w-xl">
                       <RightGraph />
                     </div>
                   </div>

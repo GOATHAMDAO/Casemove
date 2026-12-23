@@ -16,6 +16,7 @@ export interface ItemRow {
     def_index: number
     stickers: Array<string>
     rarity: number
+    item_rarity?: number
     rarityName: string
     tradeUp: boolean
     stattrak: boolean

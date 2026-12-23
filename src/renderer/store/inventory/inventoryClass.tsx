@@ -19,6 +19,7 @@ export class InventoryActionsReducer {
         'INVENTORY_STORAGES_CLEAR_CASKET': this.clearStorageUnitItems,
         'INVENTORY_STORAGES_SET_SORT_STORAGES': this.setSortStorageUnits,
         'INVENTORY_STORAGES_CLEAR_ALL': this.clearAllStorageUnits,
+        'INVENTORY_REMOVE_DIRECT_ITEMS': this.removeDirectItems,
         'MOVE_FROM_CLEAR': this.clearAllStorageUnits,
         'SIGN_OUT': this.initialState
 
@@ -106,6 +107,24 @@ export class InventoryActionsReducer {
             ...this.state,
             storageInventory: this.action.payload.storageData
           }
+    }
+
+    // Remove items that were just put into a Storage Unit
+    removeDirectItems() {
+        const movedIDs = new Set(this.action.payload.itemIDs.map(String));
+        const combinedInventory = this.state.combinedInventory
+            .map((row) => {
+                const combinedIDs = (row.combined_ids || []).filter((itemID) => !movedIDs.has(String(itemID)));
+                return combinedIDs.length === (row.combined_ids || []).length
+                    ? row
+                    : { ...row, combined_ids: combinedIDs, combined_QTY: combinedIDs.length };
+            })
+            .filter((row) => (row.combined_ids || []).length > 0);
+        return {
+            ...this.state,
+            inventory: this.state.inventory.filter((item) => !movedIDs.has(String(item.item_id))),
+            combinedInventory
+        }
     }
 
     // Clear all storage units

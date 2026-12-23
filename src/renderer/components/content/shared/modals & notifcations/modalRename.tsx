@@ -12,11 +12,14 @@ export default function RenameModal() {
   const modalData = useSelector((state: any) => state.modalRenameReducer);
 
   async function renameStorageUnit(newName) {
-    console.log(modalData.modalPayload.casketID, newName);
-    await window.electron.ipcRenderer.renameStorageUnit(
+    const result = await window.electron.ipcRenderer.renameStorageUnit(
       modalData.modalPayload.itemID,
       newName
     );
+    if (result?.[0] !== 1) {
+      window.alert(result?.[1] || 'The Storage Unit was not renamed.');
+      return;
+    }
     dispatch(closeRenameModal());
   }
   renameStorageUnit

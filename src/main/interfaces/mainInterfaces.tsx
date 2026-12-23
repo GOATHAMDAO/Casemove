@@ -1,7 +1,7 @@
 
 // Need-update
 export interface GithubResponse {
-  version: number
+  version: string
   downloadLink: string
 }
 export interface UpdateReply {

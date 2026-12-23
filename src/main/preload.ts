@@ -62,31 +62,6 @@ contextBridge.exposeInMainWorld('electron', {
     },
 
     // User account
-    getPossibleOutcomes(resultsToGet) {
-      console.log(resultsToGet);
-      return new Promise((resolve) => {
-        ipcRenderer.send('getTradeUpPossible', resultsToGet);
-        ipcRenderer.once('getTradeUpPossible-reply', (evt, message) => {
-          console.log(message);
-          resolve(message);
-        });
-      });
-    },
-
-    // Trade up
-    tradeOrder(idsToProcess, idToUse) {
-      ipcRenderer.send('processTradeOrder', idsToProcess, idToUse);
-    },
-    //
-    setItemsPosition(dictToUse) {
-      ipcRenderer.send('setItemsPositions', dictToUse);
-    },
-    //
-    OpenContainer(listToUse) {
-      ipcRenderer.send('openContainer', listToUse);
-    },
-
-    // User account
     deleteAccountDetails(username) {
       ipcRenderer.send('electron-store-deleteAccountDetails', username);
     },
@@ -102,29 +77,6 @@ contextBridge.exposeInMainWorld('electron', {
 
     downloadFile(data) {
       ipcRenderer.send('download', data);
-    },
-    getPrice(itemRows, options = {}) {
-      ipcRenderer.send('getPrice', options && Object.keys(options).length
-        ? { itemRows, ...options }
-        : itemRows);
-    },
-    getCurrencyRate() {
-      return new Promise((resolve) => {
-        ipcRenderer.send('getCurrency');
-        ipcRenderer.once('getCurrency-reply', (evt, message) => {
-          console.log(message);
-          resolve(message);
-        });
-      });
-    },
-    convertCurrency(from, to, amount) {
-      return ipcRenderer.invoke('convert-currency', from, to, amount);
-    },
-    csFloatApiKeyConfigured() {
-      return ipcRenderer.invoke('csfloat-api-key-configured');
-    },
-    setCsFloatApiKey(apiKey) {
-      return ipcRenderer.invoke('set-csfloat-api-key', apiKey);
     },
     priceEmpireApiKeyConfigured() {
       return ipcRenderer.invoke('pricempire-api-key-configured');
@@ -168,7 +120,7 @@ contextBridge.exposeInMainWorld('electron', {
     },
 
     cancelQRLogin() {
-      ipcRenderer.send('cancelQRLogin');
+      ipcRenderer.send('qrLogin:cancel');
     },
 
     // USER CONNECTIONS
@@ -180,8 +132,6 @@ contextBridge.exposeInMainWorld('electron', {
       sharedSecret,
       clientjstoken
     ) {
-      console.log(clientjstoken);
-
       if (authcode == '') {
         authcode = null;
       }
@@ -192,6 +142,11 @@ contextBridge.exposeInMainWorld('electron', {
         clientjstoken = null;
       }
       return new Promise((resolve) => {
+        // An abandoned QR login must not receive this answer as well.
+        ipcRenderer.removeAllListeners('login-reply');
+        ipcRenderer.once('login-reply', (event, arg) => {
+          resolve(arg);
+        });
         ipcRenderer.send(
           'login',
           username,
@@ -201,9 +156,6 @@ contextBridge.exposeInMainWorld('electron', {
           sharedSecret,
           clientjstoken
         );
-        ipcRenderer.once('login-reply', (event, arg) => {
-          resolve(arg);
-        });
       });
     },
 
@@ -215,87 +167,43 @@ contextBridge.exposeInMainWorld('electron', {
       });
     },
 
-    userEvents() {
-      return new Promise((resolve) => {
-        ipcRenderer.once('userEvents', (evt, message) => {
-          resolve(message);
-        });
-      });
+    // Calls back for every Steam event. Returns a function that stops it.
+    onUserEvents(callback) {
+      const listener = (_event, message) => callback(message);
+      ipcRenderer.on('userEvents', listener);
+      return () => {
+        ipcRenderer.removeListener('userEvents', listener);
+      };
     },
 
     // Commands
     renameStorageUnit(itemID, newName) {
-      return new Promise((resolve) => {
-        ipcRenderer.send('renameStorageUnit', itemID, newName);
-
-        ipcRenderer.once('renameStorageUnit-reply', (event, arg) => {
-          resolve(arg);
-        });
-      });
+      return ipcRenderer.invoke('storage-rename', itemID, newName);
     },
 
-    // Commands
-    getStorageUnitData(itemID, storageName) {
-      return new Promise((resolve) => {
-        ipcRenderer.send('getCasketContents', itemID, storageName);
-
-        ipcRenderer.once('getCasketContent-reply', (event, arg) => {
-          resolve(arg);
-        });
-      });
+    getStorageUnitData(itemID) {
+      return ipcRenderer.invoke('storage-contents', itemID);
     },
 
-    // Commands
     moveFromStorageUnit(casketID, itemID, fastMode) {
-      // Create a promise that rejects in <ms> milliseconds
-      let storageUnitResponse = new Promise((resolve) => {
-        ipcRenderer.send('removeFromStorageUnit', casketID, itemID, fastMode);
-
-        if (fastMode) {
-          resolve(fastMode);
-        } else {
-          ipcRenderer.once('removeFromStorageUnit-reply', (event, arg) => {
-            resolve(arg);
-          });
-        }
-      });
-      if (fastMode) {
-        return true;
-      } else {
-        let timeout = new Promise((_resolve, reject) => {
-          let id = setTimeout(() => {
-            clearTimeout(id);
-            reject();
-          }, 10000);
-        });
-        return Promise.race([storageUnitResponse, timeout]);
-      }
+      return ipcRenderer.invoke(
+        'storage-move',
+        { direction: 'from', casketID, itemID },
+        Boolean(fastMode)
+      );
     },
-    // Commands
+
     moveToStorageUnit(casketID, itemID, fastMode) {
-      let storageUnitResponse = new Promise((resolve) => {
-        ipcRenderer.send('moveToStorageUnit', casketID, itemID, fastMode);
-        if (fastMode) {
-          resolve(fastMode);
-        } else {
-          ipcRenderer.once('moveToStorageUnit-reply', (event, arg) => {
-            resolve(arg);
-          });
-        }
-      });
+      return ipcRenderer.invoke(
+        'storage-move',
+        { direction: 'to', casketID, itemID },
+        Boolean(fastMode)
+      );
+    },
 
-      if (fastMode) {
-        return true;
-      } else {
-        let timeout = new Promise((_resolve, reject) => {
-          let id = setTimeout(() => {
-            clearTimeout(id);
-            reject();
-          }, 10000);
-        });
-
-        return Promise.race([storageUnitResponse, timeout]);
-      }
+    // Fast mode: returns the IDs of items that Steam has not moved.
+    verifyStorageMoves(moves) {
+      return ipcRenderer.invoke('storage-verify', moves);
     },
 
     on(channel, func) {
@@ -304,8 +212,6 @@ contextBridge.exposeInMainWorld('electron', {
         'login',
         'userEvents',
         'refreshInventory',
-        'renameStorageUnit',
-        'removeFromStorageUnit',
         'errorMain',
         'signOut',
         'retryConnection',
@@ -314,19 +220,12 @@ contextBridge.exposeInMainWorld('electron', {
         'electron-store-getAccountDetails',
         'electron-store-get',
         'electron-store-set',
-        'pricing',
-        'getPrice',
         'windowsActions',
-        'getTradeUpPossible',
-        'processTradeOrder',
-        'setItemsPositions',
-        'openContainer',
         'forceLogin',
         'checkSteam',
         'closeSteam',
         'updater',
         'startQRLogin',
-        'cancelQRLogin',
         'qrLogin:show',
       ];
       if (validChannels.includes(channel)) {
@@ -340,8 +239,6 @@ contextBridge.exposeInMainWorld('electron', {
         'login',
         'userEvents',
         'refreshInventory',
-        'renameStorageUnit',
-        'removeFromStorageUnit',
         'errorMain',
         'signOut',
         'retryConnection',
@@ -350,19 +247,12 @@ contextBridge.exposeInMainWorld('electron', {
         'electron-store-getAccountDetails',
         'electron-store-get',
         'electron-store-set',
-        'pricing',
-        'getPrice',
         'windowsActions',
-        'getTradeUpPossible',
-        'processTradeOrder',
-        'setItemsPositions',
-        'openContainer',
         'forceLogin',
         'checkSteam',
         'closeSteam',
         'updater',
         'startQRLogin',
-        'cancelQRLogin',
         'qrLogin:show',
       ];
       if (validChannels.includes(channel)) {
@@ -384,7 +274,6 @@ contextBridge.exposeInMainWorld('electron', {
         ipcRenderer.send('electron-store-get', val, key);
 
         ipcRenderer.once('electron-store-get-reply' + key, (event, arg) => {
-          console.log(arg);
           resolve(arg);
         });
       });

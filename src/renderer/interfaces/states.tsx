@@ -185,6 +185,4 @@ export interface State {
   moveToReducer: MoveToReducer
   settingsReducer: Settings
   pricingReducer: Prices
-  tradeUpReducer: TradeUpActions
-  modalTradeReducer: ModalTrade
 }

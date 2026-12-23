@@ -1,4 +1,5 @@
 import {
+  ArcElement,
   Chart as ChartJS,
   RadialLinearScale,
   PointElement,
@@ -7,18 +8,21 @@ import {
   Tooltip,
   Legend,
   LinearScale,
+  Title,
 } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 
 ChartJS.register(
+  ArcElement,
   RadialLinearScale,
   PointElement,
   LinearScale,
   LineElement,
   Filler,
   Tooltip,
-  Legend
+  Legend,
+  Title
 );
 
 export default function PieChart({ data, headerName }) {

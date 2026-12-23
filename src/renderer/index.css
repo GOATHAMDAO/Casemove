@@ -94,3 +94,39 @@
   background-color: #3a424d !important;
   color: #ffffff !important;
 }
+
+/* Item picture with its rarity: a soft glow from below and a coloured line. */
+.item-rarity-card {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 54px;
+  padding: 3px 5px;
+  overflow: hidden;
+  border: 1px solid #d1d5db;
+  border-bottom: 3px solid var(--item-rarity);
+  border-radius: 6px;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--item-rarity) 40%, #f3f4f6),
+    #f3f4f6 90%
+  );
+}
+
+.item-rarity-card img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.dark .item-rarity-card {
+  border-color: #414852;
+  border-bottom-color: var(--item-rarity);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--item-rarity) 40%, #2b3139),
+    #2b3139 90%
+  );
+}

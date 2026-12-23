@@ -144,11 +144,6 @@ function StorageUnits() {
                   condition="Collections"
                 />
                 <RowHeaderCondition
-                  headerName="Price"
-                  sortName="Price"
-                  condition="Price"
-                />
-                <RowHeaderCondition
                   headerName="Stickers/Patches"
                   sortName="Stickers"
                   condition="Stickers/patches"

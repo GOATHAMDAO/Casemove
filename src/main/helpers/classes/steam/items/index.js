@@ -336,6 +336,8 @@ class items {
       returnDict['item_url'] = imageURL;
       returnDict['item_image_url'] = this.getItemImageUrl(value, imageURL);
       returnDict['item_id'] = value['id'];
+      // Raw rarity of every item type; `rarity` below is set for trade-ups only.
+      returnDict['item_rarity'] = value['rarity'];
       returnDict['position'] = 9999;
       if (value['position'] != null) {
         returnDict['position'] = value['position'];

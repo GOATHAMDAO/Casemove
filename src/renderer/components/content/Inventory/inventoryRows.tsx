@@ -1,8 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { searchFilter } from '../../../../renderer/functionsClasses/filters/search';
-import { RequestPrices } from '../../../../renderer/functionsClasses/prices';
 import { ReducerManager } from '../../../../renderer/functionsClasses/reducerManager';
 import { classNames, sortDataFunction } from '../shared/filters/inventoryFunctions';
 import RenameModal from '../shared/modals & notifcations/modalRename';
@@ -11,7 +10,6 @@ import { RowFloat } from './inventoryRows/floatRow';
 import { RowHeader, RowHeaderCondition, RowHeaderConditionNoSort } from './inventoryRows/headerRows';
 import { RowLinkInventory } from './inventoryRows/inventoryLinkRow';
 import { RowMoveable } from './inventoryRows/moveableRow';
-import { RowPrice } from './inventoryRows/priceRow';
 import { RowQTY } from './inventoryRows/QTYRow';
 import { RowRarity } from './inventoryRows/rarityRow';
 import { RowProduct } from './inventoryRows/rowName';
@@ -87,8 +85,6 @@ function content() {
   const settingsData = ReducerClass.getStorage('settingsReducer');
   const auth = ReducerClass.getStorage('authReducer');
 
-  const dispatch = useDispatch();
-
   // Sort function
 
   const inventoryToUse = useMemo(() => {
@@ -102,9 +98,6 @@ function content() {
     inventoryFilters.inventoryFilter,
     inventoryFilters.inventoryFiltered,
   ]);
-
-  let PricingRequest = new RequestPrices(dispatch, settingsData, pricesResult)
-  PricingRequest.handleRequestArray(inventoryToUse)
 
   useEffect(() => {
     let cancelled = false;
@@ -190,7 +183,6 @@ function content() {
 
             <RowHeader headerName='Product' sortName='Product name' />
             <RowHeaderCondition headerName='Collection' sortName='Collection' condition='Collections' />
-            <RowHeaderCondition headerName='Price' sortName='Price' condition='Price' />
             <RowHeaderCondition headerName='Stickers/Patches' sortName='Stickers' condition='Stickers/patches' />
             <RowHeaderCondition headerName='Float' sortName='wearValue' condition='Float' />
             <RowHeaderCondition headerName='Rarity' sortName='Rarity' condition='Rarity' />
@@ -213,7 +205,6 @@ function content() {
 
               <RowProduct itemRow={projectRow}  />
               <RowCollections itemRow={projectRow} settingsData={settingsData} />
-              <RowPrice itemRow={projectRow} settingsData={settingsData} pricesReducer={pricesResult} />
               <RowStickersPatches itemRow={projectRow} settingsData={settingsData} />
               <RowFloat itemRow={projectRow} settingsData={settingsData} />
               <RowRarity itemRow={projectRow} settingsData={settingsData} />

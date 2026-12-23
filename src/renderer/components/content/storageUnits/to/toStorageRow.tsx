@@ -1,11 +1,9 @@
 import { LightningBoltIcon, XIcon } from '@heroicons/react/solid';
 import { useDispatch, useSelector } from 'react-redux';
-import { RequestPrices } from '../../../../../renderer/functionsClasses/prices';
 import { State } from '../../../../../renderer/interfaces/states';
 import { moveToAddRemove } from '../../../../../renderer/store/actions/moveToActions';
 import { RowCollections } from '../../Inventory/inventoryRows/collectionsRow';
 import { RowFloat } from '../../Inventory/inventoryRows/floatRow';
-import { RowPrice } from '../../Inventory/inventoryRows/priceRow';
 import { RowQTY } from '../../Inventory/inventoryRows/QTYRow';
 import { RowRarity } from '../../Inventory/inventoryRows/rarityRow';
 import { RowProduct } from '../../Inventory/inventoryRows/rowName';
@@ -16,7 +14,6 @@ import { classNames } from '../../shared/filters/inventoryFunctions';
 function content({ projectRow, index }: {projectRow: any, index: number}) {
   const dispatch = useDispatch();
   const toReducer = useSelector((state: State) => state.moveToReducer);
-  const pricesResult = useSelector((state: State) => state.pricingReducer);
   const settingsData = useSelector((state: State) => state.settingsReducer);
 
   async function returnField(fieldValue) {
@@ -65,9 +62,6 @@ function content({ projectRow, index }: {projectRow: any, index: number}) {
     );
   }
 
-  let PricingClass = new RequestPrices(dispatch, settingsData, pricesResult)
-  PricingClass.handleRequested(projectRow)
-
   const isEmpty =
     toReducer.totalToMove.filter((row) => row[0] == projectRow.item_id)
       .length == 0;
@@ -83,7 +77,6 @@ function content({ projectRow, index }: {projectRow: any, index: number}) {
     <>
       <RowProduct itemRow={projectRow} />
       <RowCollections itemRow={projectRow} settingsData={settingsData}/>
-      <RowPrice itemRow={projectRow} settingsData={settingsData} pricesReducer={pricesResult}/>
       <RowStickersPatches itemRow={projectRow} settingsData={settingsData}/>
       <RowFloat itemRow={projectRow} settingsData={settingsData} />
       <RowRarity itemRow={projectRow} settingsData={settingsData}/>

@@ -1,6 +1,6 @@
 import combineInventory, { sortDataFunctionTwo } from "../../../renderer/components/content/shared/filters/inventoryFunctions";
 import { filterItemRows } from "../../../renderer/functionsClasses/filters/custom";
-import { DispatchIPC, DispatchStore } from "../../../renderer/functionsClasses/rendererCommands/admin"
+import { DispatchStore } from "../../../renderer/functionsClasses/rendererCommands/admin"
 import { State } from "../../../renderer/interfaces/states";
 import { SignInActionPackage } from "../../../renderer/interfaces/store/authReducerActionsInterfaces"
 import { inventorySetFilter } from "../../../renderer/store/actions/filtersInventoryActions";
@@ -24,15 +24,12 @@ export async function handleSuccess(returnSuccessPackage: LoginCommandReturnPack
 
   // Get Redux values
   const StoreClass = new DispatchStore(dispatch)
-  const IPCClass = new DispatchIPC(dispatch)
 
   // Source
   StoreClass.run(StoreClass.buildingObject.source)
   // Locale
   StoreClass.run(StoreClass.buildingObject.locale)
 
-  // Currency
-  IPCClass.run(IPCClass.buildingObject.currency)
   await new Promise((r) => setTimeout(r, 2500));
 
 

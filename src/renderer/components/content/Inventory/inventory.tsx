@@ -115,7 +115,10 @@ function Content() {
       const priceEmpireSummary = result.priceEmpireWarning
         ? ` ${result.priceEmpireWarning}`
         : ` Compared with ${result.priceEmpirePortfolioCount} PriceEmpire portfolio${result.priceEmpirePortfolioCount === 1 ? '' : 's'}${result.excludedPriceEmpirePortfolioCount ? `; ${result.excludedPriceEmpirePortfolioCount} excluded` : ''}.`;
-      setReportMessage(`Excel report created: ${result.itemRows} item type${result.itemRows === 1 ? '' : 's'}.${priceEmpireSummary}`);
+      // Never let an incomplete report look complete.
+      const missing = [...(result.failedProfiles || []), ...(result.storageWarnings || [])];
+      const missingSummary = missing.length ? ` NOT included: ${missing.join(' ')}` : '';
+      setReportMessage(`Excel report created: ${result.itemRows} item type${result.itemRows === 1 ? '' : 's'}.${missingSummary}${priceEmpireSummary}`);
     } catch (error: any) {
       setReportMessage(error?.message || 'Could not create the Excel report.');
     } finally {

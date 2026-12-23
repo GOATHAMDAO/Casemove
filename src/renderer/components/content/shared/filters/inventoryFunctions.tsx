@@ -8,18 +8,18 @@ import {itemCategories, itemSubCategories} from '../categories';
 // Will get the categories
 async function getCategory(toLoopThrough: Array<ItemRow | ItemRowStorage>, additionalObjectToAdd: any = {}) {
   let returnArray: Array<ItemRow | ItemRowStorage> = [];
-  let itemIdsFiltered: Array<string> = [];
+  const itemIdsFiltered = new Set<string>();
+  const majorRegex = new RegExp('(?:' + Object.keys(itemSubCategories.majors).join('|') + ')', 'g')
 
   for (const [_, value] of Object.entries(itemCategories)) {
     let result = toLoopThrough.filter(itemRow => itemRow.item_url.includes(value.value));
     result = result.map(function(el) {
-      itemIdsFiltered.push(el.item_id)
+      itemIdsFiltered.add(el.item_id)
       let o = Object.assign({}, el);
       o.category = value.name
       o.bgColorClass = value.bgColorClass
 
       // Major
-      const majorRegex = new RegExp('(?:' + Object.keys(itemSubCategories.majors).join('|') + ')', 'g')
       const majorMatch = el.item_name.match(majorRegex);
       if (majorMatch) {
         o.major = majorMatch[0]
@@ -39,7 +39,7 @@ async function getCategory(toLoopThrough: Array<ItemRow | ItemRowStorage>, addit
   // If any items are left behind - ie doesn't fit in a category, we add it back to the array.
   if (toLoopThrough.length != returnArray.length) {
 
-    returnArray.push(...toLoopThrough.filter(itemRow => !itemIdsFiltered.includes(itemRow.item_id)));
+    returnArray.push(...toLoopThrough.filter(itemRow => !itemIdsFiltered.has(itemRow.item_id)));
   }
   return returnArray
 
@@ -48,61 +48,34 @@ async function getCategory(toLoopThrough: Array<ItemRow | ItemRowStorage>, addit
 // This will combine the inventory when specific conditions match
 export default function combineInventory(thisInventory: Array<ItemRow | ItemRowStorage>, settings: any, additionalObjectToAdd: any = {}) {
 
-  const seenProducts = [] as any;
-  const newInventory = [] as any;
+  const showFloat = settings.columns.includes('Float');
+  const groups = new Map<string, any>();
 
-  for (const [, value] of Object.entries(thisInventory)) {
-    let valued = value;
-
-    // Create a string that matches the conditions
-    let wearName = valued['item_wear_name']  || 0
-    let valueConditions =
-      valued['item_name'] +
-      valued['item_customname'] +
-      valued['item_url'] +
-      valued['trade_unlock'] +
-      valued['item_moveable'] +
-      wearName;
-
-    if (valued['item_paint_wear'] != undefined && settings.columns.includes('Float')) {
-      valueConditions = valueConditions + valued['item_paint_wear'];
+  for (const item of Object.values(thisInventory) as any[]) {
+    let conditions =
+      item['item_name'] +
+      item['item_customname'] +
+      item['item_url'] +
+      item['trade_unlock'] +
+      item['item_moveable'] +
+      (item['item_wear_name'] || 0);
+    if (item['item_paint_wear'] != undefined && showFloat) {
+      conditions = conditions + item['item_paint_wear'];
     }
 
-    // Filter the inventory
-    if (seenProducts.includes(valueConditions) == false) {
-      let length = thisInventory.filter(function (item) {
-        let wearName = item['item_wear_name']  || 0
-        let itemConditions =
-          item['item_name'] +
-          item['item_customname'] +
-          item['item_url'] +
-          item['trade_unlock'] +
-          item['item_moveable'] +
-          wearName;
-        if (item['item_paint_wear'] != undefined && settings.columns.includes('Float')) {
-          itemConditions = itemConditions + item['item_paint_wear'];
-        }
-
-        return itemConditions == valueConditions;
-      });
-
-      // Get all ids
-      let valuedList = [] as any;
-      for (const [, filteredValue] of Object.entries(length)) {
-        let filteredValued = filteredValue
-
-        valuedList.push(filteredValued['item_id']);
-      }
-
-      let newDict = length[0];
-      newDict['combined_ids'] = valuedList;
-      newDict['combined_QTY'] = valuedList.length;
-      newInventory.push(newDict);
-
-      // Push the seen conditions to avoid duplicates
-      seenProducts.push(valueConditions);
+    // The first item of a group represents it in the tables.
+    const group = groups.get(conditions);
+    if (group) {
+      group['combined_ids'].push(item['item_id']);
+      group['combined_QTY'] += 1;
+    } else {
+      item['combined_ids'] = [item['item_id']];
+      item['combined_QTY'] = 1;
+      groups.set(conditions, item);
     }
   }
+  const newInventory = Array.from(groups.values());
+
   return getCategory(newInventory, additionalObjectToAdd).then((returnValue) => {
     return returnValue
   })

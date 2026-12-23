@@ -17,7 +17,7 @@ import {
   SwitchHorizontalIcon,
   SunIcon,
 } from '@heroicons/react/solid';
-import { Fragment, SetStateAction, useEffect, useMemo, useState } from 'react';
+import { Fragment, SetStateAction, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   Link,
@@ -34,8 +34,6 @@ import {
   sortDataFunction,
 } from './components/content/shared/filters/inventoryFunctions';
 import Logo from './components/content/shared/iconsLogo/logo 2';
-import TradeResultModal from './components/content/shared/modals & notifcations/modalTradeResult';
-import itemRarities from './components/content/shared/rarities';
 import TitleBarWindows from './components/content/shared/titleBarWindows';
 import StorageUnitsComponent from './components/content/storageUnits/from/Content';
 import ToContent from './components/content/storageUnits/to/toHolder';
@@ -43,23 +41,18 @@ import { toMoveContext } from './context/toMoveContext';
 import { filterItemRows } from './functionsClasses/filters/custom';
 import { ReducerManager } from './functionsClasses/reducerManager';
 import {
-  DispatchIPC,
   DispatchStore,
 } from './functionsClasses/rendererCommands/admin';
 import { Settings, State } from './interfaces/states';
 import {
   inventoryAddCategoryFilter,
-  inventoryAddRarityFilter,
   inventorySetFilter,
 } from './store/actions/filtersInventoryActions';
-import { setTradeFoundMatch } from './store/actions/modalTrade';
-import { pricing_addPrice } from './store/actions/pricingActions';
 import { signOut } from './store/actions/userStatsActions';
 import { handleUserEvent } from './store/handleMessage';
 import LoginPage from './views/login/login';
 import OverviewPage from './views/overview/overview';
 import SettingsPage from './views/settings/settings';
-import TradeupPage from './views/tradeUp/tradeUp';
 import AccountTransferPage from './views/accountTransfer/accountTransfer';
 import { ItemRow } from './interfaces/items';
 import './index.css'
@@ -93,7 +86,6 @@ function AppContent() {
   SearchIcon;
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isListening, setIsListening] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [themeLoaded, setThemeLoaded] = useState(false);
   const [currentSideMenuOption, setSideMenuOption] = useState(
@@ -114,7 +106,6 @@ function AppContent() {
   const userDetails = useSelector((state: any) => state.authReducer);
   const modalData = useSelector((state: any) => state.modalMoveReducer);
   const settingsData = useSelector((state: any) => state.settingsReducer);
-  const tradeUpData = useSelector((state: any) => state.modalTradeReducer);
   const inventory = useSelector((state: any) => state.inventoryReducer);
   const filterDetails = useSelector((state: any) => state.inventoryFiltersReducer);
 
@@ -157,7 +148,6 @@ function AppContent() {
   // Log out of session
   const dispatch = useDispatch();
   const StoreClass = new DispatchStore(dispatch);
-  const IPCClass = new DispatchIPC(dispatch);
 
   async function handleFilterData(
     combinedInventory: ItemRow[],
@@ -193,9 +183,6 @@ function AppContent() {
 
   // First time setup
   async function setFirstTimeSettings() {
-    if (settingsData.currencyPrice[settingsData.currency] == undefined) {
-      IPCClass.run(IPCClass.buildingObject.currency);
-    }
     if (settingsData.os == '') {
       StoreClass.run(StoreClass.buildingObject.os);
       StoreClass.run(StoreClass.buildingObject.columns);
@@ -210,21 +197,44 @@ function AppContent() {
   // Forward user event to Store
   const pricing = useSelector((state: any) => state.pricingReducer);
 
-  if (isListening == false) {
+  // Steam events arrive while earlier ones are still being processed. Keep them
+  // in order, but only the newest inventory: each one is a complete snapshot.
+  const eventState = useRef({} as any);
+  eventState.current = { settingsData, modalData, filterDetails, pricing };
+  useEffect(() => {
     setFirstTimeSettings();
-    window.electron.ipcRenderer.userEvents().then((messageValue) => {
-      handleSubMessage(
-        messageValue,
-        settingsData,
-        modalData,
-        filterDetails,
-        pricing,
-        dispatch
-      );
-    });
 
-    setIsListening(true);
-  }
+    let waiting: any[] = [];
+    let isRunning = false;
+    const run = async () => {
+      if (isRunning) return;
+      isRunning = true;
+      while (waiting.length > 0) {
+        const message = waiting.shift();
+        const current = eventState.current;
+        try {
+          await handleSubMessage(
+            message,
+            current.settingsData,
+            current.modalData,
+            current.filterDetails,
+            current.pricing,
+            dispatch
+          );
+        } catch (error) {
+          console.error('Could not process a Steam event:', error);
+        }
+      }
+      isRunning = false;
+    };
+    return window.electron.ipcRenderer.onUserEvents((message) => {
+      if (message?.[0] === 1) {
+        waiting = waiting.filter((event) => event?.[0] !== 1);
+      }
+      waiting.push(message);
+      void run();
+    });
+  }, []);
 
   async function handleSubMessage(
     messageValue,
@@ -234,9 +244,7 @@ function AppContent() {
     pricing,
     dispatch
   ) {
-    if (settingsData.fastMove && modalData.query.length > 0) {
-      console.log('Command blocked', modalData.moveOpen, settingsData.fastMove);
-      setIsListening(false);
+    if (messageValue[0] == 1 && settingsData.fastMove && modalData.query.length > 0) {
       return;
     }
     if (messageValue.command == undefined) {
@@ -244,6 +252,7 @@ function AppContent() {
         messageValue,
         settingsData
       )) as any;
+      if (!actionToTake) return;
       dispatch(actionToTake);
       if (messageValue[0] == 1) {
         await handleFilterData(
@@ -255,8 +264,6 @@ function AppContent() {
         );
       }
     }
-
-    setIsListening(false);
   }
 
   async function logOut() {
@@ -284,36 +291,18 @@ function AppContent() {
     getUpdate();
   }
 
-  // Pricing
+  // Updater messages
   const [firstRun, setFirstRun] = useState(false);
 
   if (firstRun == false) {
     setFirstRun(true);
-    window.electron.ipcRenderer.on('pricing', (message: any[]) => {
-      console.log(message);
-      dispatch(pricing_addPrice(message[0]));
-    });
-
     window.electron.ipcRenderer.on('updater', (message: any) => {
       console.log(message);
     });
   }
 
-  // Trade up
-  async function handleTradeUp() {
-    inventory.inventory.forEach((element) => {
-      if (!tradeUpData.inventoryFirst.includes(element.item_id)) {
-        dispatch(setTradeFoundMatch(element));
-      }
-    });
-  }
-  if (tradeUpData.inventoryFirst.length != 0) {
-    handleTradeUp();
-  }
-
   return (
     <>
-      <TradeResultModal />
       {settingsData.os != 'win32' ? '' : <TitleBarWindows />}
       <div
         className={classNames(
@@ -647,7 +636,6 @@ function AppContent() {
                   </Link>
                 ))}
               </div>
-              {!currentSideMenuOption.includes('/tradeup') ? (
                 <div className="mt-5">
                   <Menu as="div" className="relative px-3">
                     <Menu.Button
@@ -696,59 +684,6 @@ function AppContent() {
                     </Transition>
                   </Menu>
                 </div>
-              ) : (
-                <div className="mt-8">
-                  {/* Secondary navigation */}
-                  <h3
-                    className="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider"
-                    id="desktop-teams-headline"
-                  >
-                    RARITY
-                  </h3>
-                  <div
-                    className="mt-1 space-y-1"
-                    role="group"
-                    aria-labelledby="desktop-teams-headline"
-                  >
-                    {itemRarities.map((rarity) => (
-                      <div
-                        className={classNames(
-                          filterDetails.rarityFilter?.includes(
-                            rarity.bgColorClass
-                          )
-                            ? 'bg-gray-200 dark:bg-dark-level-three'
-                            : '',
-                          'w-full'
-                        )}
-                      >
-                        <button
-                          key={rarity.value}
-                          onClick={() =>
-                            dispatch(
-                              inventoryAddRarityFilter(rarity.bgColorClass)
-                            )
-                          }
-                          className={classNames(
-                            userDetails.isLoggedIn == false
-                              ? 'pointer-events-none'
-                              : '',
-                            'group flex items-center px-3 py-2 dark:text-dark-white text-sm font-medium text-gray-700 rounded-md'
-                          )}
-                        >
-                          <span
-                            className={classNames(
-                              rarity.bgColorClass,
-                              'w-2.5 h-2.5 mr-4 rounded-full'
-                            )}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{rarity.value}</span>
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </nav>
           </div>
           <div className="flex items-center justify-between px-4">
@@ -794,23 +729,6 @@ function AppContent() {
                         Retry connection
                       </span>
                     </button>
-                  ) : shouldUpdate == false ? (
-                    <a
-                      href="https://steamcommunity.com/tradeoffer/new/?partner=1033744096&token=29ggoJY7"
-                      target="_blank"
-                    >
-                      <button
-                        type="button"
-                        className="inline-flex items-center px-6 py-3 border border-gray-200 text-left text-base w-full font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none pl-9 sm:text-sm border-gray-300 rounded-md h-9 text-gray-400"
-                      >
-                        <InboxInIcon
-                          className="mr-3 h-4 w-4 text-gray-500"
-                          style={{ marginLeft: -22 }}
-                          aria-hidden="true"
-                        />
-                        <span className="mr-3">Update ready</span>
-                      </button>
-                    </a>
                   ) : (
                     ''
                   )}
@@ -912,7 +830,6 @@ function AppContent() {
                 }
               />
               <Route path="/inventory/*" element={<InventoryContent />} />
-              <Route path="/tradeup/*" element={<TradeupPage />} />
               <Route path="/settings/*" element={<SettingsPage />} />
               <Route path="/stats/*" element={<OverviewPage />} />
               <Route path="*" element={<LoginPage />} />

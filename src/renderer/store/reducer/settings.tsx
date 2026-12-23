@@ -7,7 +7,7 @@ const initialState: Settings = {
   os: '',
   steamLoginShow: true,
   devmode: false,
-  columns: ["Price", "Stickers/patches", "Storage", "Tradehold", 'Moveable', 'Inventory link'],
+  columns: ["Stickers/patches", "Storage", "Tradehold", 'Moveable', 'Inventory link'],
   currencyPrice: {},
   source: {
     title: 'steam_listing',

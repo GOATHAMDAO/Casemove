@@ -252,7 +252,12 @@ export default function UserGrid({ clickOnProfile, deleteUser,  runDeleteUser })
                         </button>
                         <button
                           type="button"
-                          onClick={() => removeUsername(person.username)}
+                          title={`Delete ${person.displayName || person.username}`}
+                          onClick={() => {
+                            if (window.confirm(`Delete the saved profile ${person.displayName || person.username}? You will have to sign in to it again.`)) {
+                              removeUsername(person.username);
+                            }
+                          }}
                           className={classNames(
                             'inline-flex items-center p-1 border border-transparent rounded-full dark:text-dark-white hover:shadow-sm text-black hover:bg-gray-50 transition duration-500 ease-in-out hover:text-white hover:bg-red-600 transform hover:-translate-y-1 hover:scale-110'
                           )}

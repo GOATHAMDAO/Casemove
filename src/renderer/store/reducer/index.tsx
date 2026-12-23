@@ -8,8 +8,6 @@ import moveFromReducer from './moveFromReducers'
 import moveToReducer from './moveToReducers'
 import settingsReducer from "./settings";
 import pricingReducer from "./pricing";
-import tradeUpReducer from "./tradeupReducer";
-import modalTradeReducer from './modalTrade'
 import { inventoryReducer } from "../inventory/inventoryClass";
 
 const rootReducers = combineReducers({
@@ -21,9 +19,7 @@ const rootReducers = combineReducers({
     moveFromReducer,
     moveToReducer,
     settingsReducer,
-    pricingReducer,
-    tradeUpReducer,
-    modalTradeReducer
+    pricingReducer
 })
 
 export default rootReducers;
