@@ -2,7 +2,7 @@
 
 *Casemove is an open-source desktop application that helps you easily move items out of and into Storage Units in Counter-Strike 2. The app utilizes the [Steam-user](https://github.com/DoctorMcKay/node-steam-user) & [Global Offensive](https://github.com/DoctorMcKay/node-globaloffensive) libraries to establish a connection with Steam and interact with the CS2 game coordinator.* 
 
-> User guides and FAQ: [English](README-EN.md) · [Русский](README-RU.md).  
+> **README_Setup** – how to install and use Casemove, step by step: [English](README_Setup-EN.md) · [Русский](README_Setup-RU.md).  
 
 ## COMMON QUESTIONS
 #### Can I be VAC banned?
@@ -16,7 +16,7 @@ Furthermore, the libraries [Steam-user](https://github.com/DoctorMcKay/node-stea
 
 Only on your own computer. Casemove has no server of its own. Your Steam password is not saved. If you ask the app to remember you, the sign-in token is encrypted with [safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage). Account names, SteamIDs, trade links and settings are kept in the same local folder without strong encryption.
 
-The app connects to Steam, to GitHub and image servers for item names and pictures, and to PriceEmpire only if you add your own API key. More in the [user guide](README-EN.md#where-is-my-data-stored).
+The app connects to Steam, to GitHub and image servers for item names and pictures, and to PriceEmpire only if you add your own API key. More in the [user guide](README_Setup-EN.md#where-is-my-data-stored).
 
 #### Why can't I just log in using the Steam Web authentication?
 

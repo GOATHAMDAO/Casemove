@@ -85,3 +85,11 @@ PUBLISH-TO-GITHUB-RU.md
 out/
 
 src/renderer/views/purchaseTracker/
+
+# Helper scripts and personal files that stay on the developer's computer
+/Build-Casemove-Setup.bat
+/Upload-To-GitHub.bat
+/Upload-Release.ps1
+/Launch-Casemove-Dev.vbs
+/.vscode/
+*.user.js

@@ -1,6 +1,8 @@
-# Casemove: a simple guide
+# README_Setup: installing and using Casemove
 
-[Русская версия](README-RU.md)
+[Русская версия](README_Setup-RU.md)
+
+This is the setup and user guide for Casemove. You do not need any programming knowledge.
 
 Casemove helps you keep your Counter-Strike 2 inventory tidy. With it you can:
 

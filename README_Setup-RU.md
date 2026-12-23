@@ -1,6 +1,8 @@
-# Casemove: простая инструкция
+# README_Setup: установка и использование Casemove
 
-[English version](README-EN.md)
+[English version](README_Setup-EN.md)
+
+Это инструкция по установке и использованию Casemove для обычных пользователей. Знания программирования не нужны.
 
 Casemove помогает навести порядок в инвентаре Counter-Strike 2. С его помощью можно:
 
