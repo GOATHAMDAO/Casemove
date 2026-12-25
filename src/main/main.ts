@@ -1,3 +1,4 @@
+import './shims/globalLong';
 import 'core-js/stable';
 import { BrowserWindow, app, ipcMain, session, shell } from 'electron';
 import * as fs from 'fs';

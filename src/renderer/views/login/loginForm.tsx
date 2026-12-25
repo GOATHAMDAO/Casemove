@@ -344,9 +344,15 @@ export default function LoginForm({ isLock, replaceLock, runDeleteUser }) {
     let isCurrent = true;
     setQrURL('');
     setQrFailed(false);
-    window.electron.ipcRenderer.once('qrLogin:show', (pack) => {
-      if (isCurrent) setQrURL(pack);
-    });
+    // Steam can replace the code while it is on screen, so keep listening.
+    const waitForQRCode = () => {
+      window.electron.ipcRenderer.once('qrLogin:show', (pack) => {
+        if (!isCurrent) return;
+        setQrURL(pack);
+        waitForQRCode();
+      });
+    };
+    waitForQRCode();
 
     window.electron.ipcRenderer
       .startQRLogin(storeRefreshToken)

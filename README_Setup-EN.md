@@ -2,87 +2,67 @@
 
 [Русская версия](README_Setup-RU.md)
 
-This is the setup and user guide for Casemove. You do not need any programming knowledge.
+Casemove moves Counter-Strike 2 items into Storage Units and back, and shows what you have and how many. You do not need any programming knowledge, and you do not need the game installed.
 
-Casemove helps you keep your Counter-Strike 2 inventory tidy. With it you can:
-
-- move items into Storage Units and back, many at a time;
-- see what you have and how many, in your inventory and in your Storage Units;
-- rename Storage Units;
-- switch between your own Steam accounts;
-- send items to another account of yours in a trade offer;
-- save a "what and how many" report to Excel.
-
-**You do not need to install CS2.** This guide is for people who have never done any programming.
-
-## Safety in short
-
-- **Your data is stored only on your computer.** Casemove has no server of its own and no sign-up.
-- **Your Steam password is not saved.** The easiest way to sign in is a QR code and your phone, so you never have to type the password.
-- **The code is open**, so anyone can check it.
-
-Details are in [Where is my data stored?](#where-is-my-data-stored)
-
----
-
-## What you need
-
-- a computer with Windows 10 or 11 (64-bit);
-- an internet connection;
-- a phone with the Steam app;
-- about 5 GB of free space.
+**Contents:** [Installation](#installation) · [First sign-in](#first-sign-in) · [How to use it](#how-to-use-it) · [Where is my data stored?](#where-is-my-data-stored) · [Can I get banned?](#can-i-get-banned-for-this) · [If something does not work](#if-something-does-not-work) · [Update](#how-to-update) · [Uninstall](#how-to-uninstall)
 
 ## Installation
 
-### Option 1. Ready-made installer
+You need a computer with 64-bit Windows 10 or 11, an internet connection and a phone with the Steam app.
 
-Open the [Releases](https://github.com/GOATHAMDAO/Casemove/releases) section of the project page. If it has a file named `Casemove-Setup.exe`, download it and double-click it. That is all.
+There are two ways. **If you are not sure, choose the first one.**
 
-Windows may show a blue warning window because the app has no paid digital signature. If you downloaded the file from this page, click **More info** → **Run anyway**.
+| | Option 1: installer | Option 2: program folder |
+|---|---|---|
+| Who it is for | Almost everyone | If the installer does not work for you |
+| How long it takes | A couple of minutes | 10–20 minutes |
+| Space needed | About 1 GB | About 5 GB |
+| How to open it later | From the Start menu | With `Start-Casemove.bat` |
 
-If there is no installer there, use option 2.
+### Option 1. Installer
 
-### Option 2. Run it from a folder
+1. **[Download Casemove-Setup.exe](https://github.com/GOATHAMDAO/Casemove/releases/latest/download/Casemove-Setup.exe)**.
+2. Double-click the downloaded file.
+3. Wait. Casemove installs and then opens by itself, there is no "Next" to click.
 
-You do this once. It takes 10–15 minutes.
+That is all. Go to [First sign-in](#first-sign-in).
 
-**Step 1. Download Casemove**
+**How to open it later.** You need the installer only once. After that, click the Start button, type `casemove` and press Enter. There is usually a desktop shortcut too.
 
-1. Open the [project page](https://github.com/GOATHAMDAO/Casemove).
-2. Click the green **Code** button, then **Download ZIP**.
-3. Find the file in your Downloads folder.
-4. Right-click it → **Extract All…** → **Extract**.
+**You can delete the downloaded `Casemove-Setup.exe`**, the app keeps working. This option does not need `Install-Casemove.bat` or `Start-Casemove.bat`.
 
-The app cannot run from inside the archive, so always extract it first.
+### Option 2. Program folder
 
-**Step 2. Install Node.js**
+**Step 1. Download and extract**
 
-This is a free program that Casemove needs in order to start.
+1. [Download the ZIP archive](https://github.com/GOATHAMDAO/Casemove/archive/refs/heads/main.zip).
+2. Find it in your Downloads folder, right-click it and choose **Extract All…**.
+3. Enter a short path such as `C:\Casemove` and click **Extract**. If the path is too long, the installation may fail.
 
-1. Open [nodejs.org](https://nodejs.org/).
-2. Download the version marked **LTS**.
-3. Open the downloaded file and keep clicking **Next** without changing anything. Click **Finish** at the end.
+The files do not work from inside the archive, so always extract it first.
 
-**Step 3. Prepare the folder**
+**Step 2. Install (once)**
 
-1. Open the extracted folder. It should contain a file named `Start-Casemove-Dev.bat`.
-2. Right-click an empty area and choose **Open in Terminal**. A window for typing text appears.
-3. Copy this line into it and press Enter:
+1. Open the extracted folder, then the `Casemove-main` folder inside it.
+2. Double-click **`Install-Casemove.bat`**. A black window opens.
+3. Keep it open until you see the word **DONE**. This usually takes 5–15 minutes. A lot of text on the screen is normal.
+4. Close the window.
 
-```
-npm ci
-```
+Everything needed is downloaded for you, including Node.js if you do not have it. It goes into the same folder and changes nothing in Windows.
 
-4. Wait a few minutes. A lot of text on the screen is normal.
-5. When the text stops and the folder path appears again, close the window.
+**Step 3. Start**
 
-If you see an error, type `npm install` and wait again.
+Double-click **`Start-Casemove.bat`**. The first start can take 1–3 minutes. Keep the black window open while you use the app.
 
-**Step 4. Start the app**
+Next time you only need this file.
 
-Double-click `Start-Casemove-Dev.bat`. The first start can take 1–3 minutes. Keep the black window open while you use the app.
+### If Windows shows a warning
 
-Next time you only need step 4.
+This happens because the app has no paid digital signature. Continue only if you downloaded it from the links on this page:
+
+- in the blue window, click **More info** → **Run anyway**;
+- in the "The publisher could not be verified" window, click **Run**;
+- if the browser does not want to save the file, choose **Save** or **Keep**.
 
 ---
 
@@ -204,11 +184,15 @@ Casemove does not touch the game or change its files, so we see no reason for a 
 
 ## If something does not work
 
-**It says "Node.js is not installed".** Install Node.js (step 2) and restart the computer.
+**It says "Casemove is not installed yet" or "Node.js was not found".** Run `Install-Casemove.bat`.
 
-**It says "Dependencies are missing".** Repeat step 3.
+**The installation stopped with an error.** Check your internet connection and run `Install-Casemove.bat` again. It continues with whatever is missing. If the error comes back, move the folder to a shorter path such as `C:\Casemove`.
 
-**The app window does not open.** Check that you extracted the archive, and wait 3 minutes. If that does not help, open the folder in Terminal, type `npm run start` and read the error.
+**It says "This folder does not contain the whole program".** Some files are missing. Download the ZIP from the link in option 2.
+
+**There is an error instead of a QR code.** Steam did not answer. Look at the version number in the bottom left corner. If it says **v2.3.12**, download the new installer: the old one had a bug that kept the QR code from appearing. If your version is newer, click **Get a new QR code**. If that does not help, turn off your VPN and try again in a few minutes.
+
+**The app window does not open.** Check that you extracted the archive, and wait 3 minutes. If that does not help, read the error in the black window.
 
 **Storage Units take long to load.** They are read one at a time, and large ones need time. Keep the app open. If an error appears, click the round arrow.
 
@@ -222,10 +206,17 @@ Casemove does not touch the game or change its files, so we see no reason for a 
 
 ## How to update
 
-- **If you used the installer:** download the new `Casemove-Setup.exe` and open it.
-- **If you run it from a folder:** download the new ZIP, extract it to a new folder and repeat steps 3 and 4.
+- **Option 1:** close Casemove, download the new `Casemove-Setup.exe` and open it. You do not need to remove the old version. The version number is in the bottom left corner of the app.
+- **Option 2:** download the new ZIP, extract it to a new folder and repeat steps 2 and 3. You can delete the old folder afterwards.
 
-Your saved accounts and settings stay in place, because they are kept separately from the app.
+Your saved accounts and settings stay, because they are kept separately from the app.
+
+## How to uninstall
+
+- **Option 1:** open Windows **Settings** → **Apps**, find `casemove` and click **Uninstall**.
+- **Option 2:** delete the program folder.
+
+Your saved accounts stay on the computer. To erase them too, see [Where is my data stored?](#where-is-my-data-stored)
 
 ---
 

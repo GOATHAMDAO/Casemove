@@ -91,5 +91,9 @@ src/renderer/views/purchaseTracker/
 /Upload-To-GitHub.bat
 /Upload-Release.ps1
 /Launch-Casemove-Dev.vbs
+/Start-Casemove-Dev.bat
 /.vscode/
+
+# Private copy of Node.js made by Install-Casemove.bat
+/.tools/
 *.user.js

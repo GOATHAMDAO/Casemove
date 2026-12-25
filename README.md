@@ -2,6 +2,8 @@
 
 *Casemove is an open-source desktop application that helps you easily move items out of and into Storage Units in Counter-Strike 2. The app utilizes the [Steam-user](https://github.com/DoctorMcKay/node-steam-user) & [Global Offensive](https://github.com/DoctorMcKay/node-globaloffensive) libraries to establish a connection with Steam and interact with the CS2 game coordinator.* 
 
+> **[Download for Windows](https://github.com/GOATHAMDAO/Casemove/releases/latest/download/Casemove-Setup.exe)**
+>
 > **README_Setup** – how to install and use Casemove, step by step: [English](README_Setup-EN.md) · [Русский](README_Setup-RU.md).  
 
 ## COMMON QUESTIONS
