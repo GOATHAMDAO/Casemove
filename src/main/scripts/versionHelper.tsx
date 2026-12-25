@@ -17,7 +17,7 @@ export function isNewerVersion(candidate: string, current: string) {
 
 export async function getGithubVersion(platform: string): Promise<GithubResponse> {
   try {
-    const response = await axios.get('https://api.github.com/repos/NombersDev/casemove/releases', {
+    const response = await axios.get('https://api.github.com/repos/GOATHAMDAO/Casemove/releases', {
       timeout: 10000,
     });
     const releases = Array.isArray(response.data) ? response.data : [];

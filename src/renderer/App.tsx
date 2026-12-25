@@ -599,8 +599,8 @@ function AppContent() {
                     aria-hidden="true"
                   />
                   <span className="mr-3 ">
-                    Update ready. <br />
-                    Restart or download.
+                    New version available. <br />
+                    Download it on GitHub.
                   </span>
                 </button>
               ) : null}

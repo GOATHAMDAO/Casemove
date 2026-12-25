@@ -47,10 +47,10 @@ import {
 import type { PriceEmpirePortfolioAverageCost } from './helpers/priceEmpirePortfolio';
 // import log from 'electron-log';
 import log from 'electron-log';
-import { autoUpdater } from 'electron-updater';
 import { emitterAccount } from '../emitters';
 import { flowLoginRegularQR } from './helpers/login/flowLoginRegularQR';
 import find from 'find-process';
+import { hardenApp } from './helpers/security';
 import { StorageMover } from './helpers/storageMoves';
 import type { MoveResult, StorageMove } from './helpers/storageMoves';
 
@@ -59,42 +59,9 @@ declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 
 if (require('electron-squirrel-startup')) app.quit();
 
-autoUpdater.logger = log;
-// @ts-ignore
-autoUpdater.logger.transports.file.level = 'info';
+hardenApp(() => MAIN_WINDOW_WEBPACK_ENTRY);
+
 log.info('App starting...');
-
-app.on('ready', function () {
-  autoUpdater.checkForUpdatesAndNotify();
-});
-
-autoUpdater.on('checking-for-update', () => {
-  sendUpdaterStatusToWindow('Checking for update...');
-});
-autoUpdater.on('update-available', (_info) => {
-  sendUpdaterStatusToWindow('Update available.');
-});
-autoUpdater.on('update-not-available', (_info) => {
-  sendUpdaterStatusToWindow('Update not available.');
-});
-autoUpdater.on('error', (err) => {
-  sendUpdaterStatusToWindow('Error in auto-updater. ' + err);
-});
-autoUpdater.on('download-progress', (progressObj) => {
-  let log_message = 'Download speed: ' + progressObj.bytesPerSecond;
-  log_message = log_message + ' - Downloaded ' + progressObj.percent + '%';
-  log_message =
-    log_message +
-    ' (' +
-    progressObj.transferred +
-    '/' +
-    progressObj.total +
-    ')';
-  sendUpdaterStatusToWindow(log_message);
-});
-autoUpdater.on('update-downloaded', (_info) => {
-  sendUpdaterStatusToWindow('Update downloaded');
-});
 
 async function checkSteam(): Promise<{
   pid?: number;
@@ -597,7 +564,8 @@ const createWindow = async () => {
       // This is a user-facing app, not a browser. Prevent DevTools from
       // opening through shortcuts or programmatically in every build.
       devTools: false,
-      nodeIntegration: true,
+      nodeIntegration: false,
+      contextIsolation: true,
       preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
       sandbox: false,
       enableBlinkFeatures: 'CSSColorSchemeUARendering',
@@ -671,12 +639,6 @@ const createWindow = async () => {
 
   const menuBuilder = new MenuBuilder(mainWindow);
   menuBuilder.buildMenu();
-
-  // Open urls in the user's browser
-  mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url);
-    return { action: 'deny' };
-  });
 
   if (process.platform == 'linux') {
     mainWindow.removeMenu();
@@ -1208,11 +1170,6 @@ async function cancelLogin(user) {
   user.removeAllListeners('error');
 }
 
-function sendUpdaterStatusToWindow(text) {
-  log.info(text);
-  mainWindow?.webContents.send('updater', [text]);
-}
-
 // Adds events listeners the user
 // Forward Steam notifications to renderer
 async function startEvents(csgo, user, sessionToken) {
@@ -1520,16 +1477,27 @@ settingsSetup();
 setValue('os', process.platform);
 
 // Kinda store
+// The interface only needs to know that a session is saved. The encrypted
+// sign-in token and Steam Guard secret never leave the main process.
+function withoutSecrets(accounts: any) {
+  if (!accounts || typeof accounts !== 'object') return accounts;
+  return Object.fromEntries(
+    Object.entries(accounts as Record<string, any>).map(([username, account]) => {
+      const { refreshToken, safeData, ...details } = account || {};
+      return [username, { ...details, refreshToken: Boolean(refreshToken) }];
+    }),
+  );
+}
+
 ipcMain.on('electron-store-getAccountDetails', async (event) => {
-  const accountDetails = await getValue('account');
-  event.returnValue = event.reply(
+  event.reply(
     'electron-store-getAccountDetails-reply',
-    accountDetails,
+    withoutSecrets(await getValue('account')),
   );
 });
 
 ipcMain.handle('refresh-saved-profile-details', async () => {
-  return refreshSavedProfileDetails();
+  return withoutSecrets(await refreshSavedProfileDetails());
 });
 
 ipcMain.handle('export-saved-profile-inventory-report', async () => {
@@ -1591,6 +1559,7 @@ ipcMain.handle('saved-account-trade', async (_event, payload) => {
     throw new Error('The saved Steam trade link is invalid.');
   }
   if (
+    tradeURL.protocol !== 'https:' ||
     tradeURL.hostname !== 'steamcommunity.com' ||
     !tradeURL.pathname.startsWith('/tradeoffer/new') ||
     !tradeURL.searchParams.get('partner')
@@ -1642,6 +1611,7 @@ ipcMain.handle('saved-account-trade-url', async (_event, username, tradeURL) => 
     throw new Error('Enter a valid Steam trade link.');
   }
   if (
+    parsedURL.protocol !== 'https:' ||
     parsedURL.hostname !== 'steamcommunity.com' ||
     !parsedURL.pathname.startsWith('/tradeoffer/new') ||
     !parsedURL.searchParams.get('partner')
@@ -1654,7 +1624,17 @@ ipcMain.handle('saved-account-trade-url', async (_event, username, tradeURL) => 
 });
 
 // Store IPC
+// Everything else in the store (accounts, API keys) has its own commands.
+const INTERFACE_SETTINGS = new Set([
+  'theme', 'columns', 'steamLogin', 'fastmove', 'devmode.value',
+  'accountKeyList', 'os', 'currency', 'pricing.source',
+]);
+
 ipcMain.on('electron-store-get', async (event, val, key) => {
+  if (val !== 'locale' && !INTERFACE_SETTINGS.has(val)) {
+    event.reply('electron-store-get-reply' + key, undefined);
+    return;
+  }
   if (val == 'locale') {
     event.reply('electron-store-get-reply' + key, currentLocale);
     return;
@@ -1665,7 +1645,7 @@ ipcMain.on('electron-store-get', async (event, val, key) => {
 });
 ipcMain.on('electron-store-set', async (event, key, val) => {
   event;
-  setValue(key, val);
+  if (INTERFACE_SETTINGS.has(key)) setValue(key, val);
 });
 
 function UpsertKeyValue(obj, keyToChange, value) {
