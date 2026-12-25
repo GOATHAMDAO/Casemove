@@ -246,7 +246,6 @@ export async function getRefreshToken(username) {
 const CSFLOAT_API_KEY_STORAGE = 'secrets.csfloatApiKey';
 const PRICEMPIRE_API_KEY_STORAGE = 'secrets.pricempireApiKey';
 const PRICEMPIRE_EXCLUDED_PORTFOLIOS_STORAGE = 'reports.pricempireExcludedPortfolios';
-const DEFAULT_PRICEMPIRE_EXCLUDED_PORTFOLIOS = ['Архив Армори Наклы'];
 
 export async function setCSFloatApiKey(apiKey: string) {
   if (!apiKey) {
@@ -297,7 +296,7 @@ export async function setPriceEmpireExcludedPortfolios(portfolioNames: string[])
 
 export async function getPriceEmpireExcludedPortfolios() {
   const storedNames = store.get(PRICEMPIRE_EXCLUDED_PORTFOLIOS_STORAGE);
-  if (!Array.isArray(storedNames)) return DEFAULT_PRICEMPIRE_EXCLUDED_PORTFOLIOS;
+  if (!Array.isArray(storedNames)) return [];
   return storedNames.map((name) => String(name || '').trim()).filter(Boolean);
 }
 
